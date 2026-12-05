@@ -74,7 +74,7 @@ public final class AdminScreens {
 
     // ---------------------------------------------------------------- locations
 
-    static void setLocation(Ctx ctx, Player p, Kind kind) {
+    public static void setLocation(Ctx ctx, Player p, Kind kind) {
         Block block = p.getTargetBlockExact(REACH);
         if (block == null) {
             ctx.tell(p, "screen.admin.no-block", String.valueOf(REACH));

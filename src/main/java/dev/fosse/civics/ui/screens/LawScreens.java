@@ -28,12 +28,12 @@ public final class LawScreens {
     }
 
     /** Laws not repealed, by number. */
-    static List<Law> current(Ctx ctx) {
+    public static List<Law> current(Ctx ctx) {
         return ctx.laws().all().stream().filter(l -> l.repealedAt() == null).toList();
     }
 
     /** {@code #n title}, with a pending mark during the notice period. */
-    static String label(Ctx ctx, Law law) {
+    public static String label(Ctx ctx, Law law) {
         String n = String.valueOf(law.number());
         return law.status(ctx.clock().instant()) == Law.Status.PENDING
             ? ctx.plain("screen.laws.entry-pending", n, law.title())

@@ -176,7 +176,7 @@ public final class ElectionScreens {
         }
     }
 
-    static String phaseName(Ctx ctx, ElectionPhase phase) {
+    public static String phaseName(Ctx ctx, ElectionPhase phase) {
         return UiText.strip(switch (phase) {
             case NONE -> ctx.plain("screen.phase.none");
             case NOMINATIONS -> ctx.plain("screen.phase.nominations");
