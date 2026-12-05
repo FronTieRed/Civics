@@ -402,6 +402,21 @@ class LawLecternTest {
      * old position. On chunk load the lecterns in the chunk are checked (MockBukkit's ChunkMock has no
      * getTileEntities, so the check after that call is tested directly).
      */
+    /** Once the old lectern is queued for emptying it is not queued again every second. */
+    @Test void anEmptiedOldLecternIsNotQueuedAgain() {
+        Block one = lecternAt(200, 64, 200);
+        setLectern(one);
+        lectern.refresh();
+        assertTrue(locations.set(ADMIN, Kind.LAW_LECTERN, new BlockPos("world", 300, 64, 300)).ok()); // unloaded
+        lectern.refresh();
+        assertTrue(empty(one));
+        assertEquals(0, lectern.pendingEmpties());
+        world.unloadChunk(200 >> 4, 200 >> 4);
+        lectern.refresh();
+        lectern.refresh();
+        assertEquals(0, lectern.pendingEmpties(), "the old position is not re-queued while the new one is unreachable");
+    }
+
     @Test void aStrayCopyIsEmptiedWhenItsChunkLoads() {
         Block one = filled();
         Block two = lecternAt(20, 64, 20);

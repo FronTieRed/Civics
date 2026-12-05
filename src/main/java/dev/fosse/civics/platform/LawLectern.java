@@ -91,6 +91,7 @@ public final class LawLectern implements Listener {
         Optional<BlockPos> where = locations.get(Kind.LAW_LECTERN);
         if (written != null && !where.equals(Optional.of(written.pos()))) {
             toEmpty.add(written.pos()); // the lectern moved (or was unset): the old copy must go
+            written = null;             // queued once; the new position is written when it is reachable
         }
         emptyFormerLecterns(where.orElse(null));
         if (where.isEmpty()) {
@@ -125,6 +126,11 @@ public final class LawLectern implements Listener {
     /** How many times a book was written; for tests. */
     int writes() {
         return writes;
+    }
+
+    /** Former positions still waiting to be emptied; for tests. */
+    int pendingEmpties() {
+        return toEmpty.size();
     }
 
     /** Whether the item is a copy of the law book made by this class. */
@@ -249,7 +255,8 @@ public final class LawLectern implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChunkLoad(ChunkLoadEvent event) {
         List<Block> lecterns = new ArrayList<>();
-        for (BlockState state : event.getChunk().getTileEntities()) {
+        // Lecterns only, and no snapshots: this runs for every chunk that loads.
+        for (BlockState state : event.getChunk().getTileEntities(b -> b.getType() == Material.LECTERN, false)) {
             if (state instanceof Lectern) {
                 lecterns.add(state.getBlock());
             }
