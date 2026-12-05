@@ -65,7 +65,7 @@ public final class ChestRenderer implements Renderer, Listener {
         switch (screen) {
             case ListScreen s -> {
                 say(player, s.body());
-                openList(player, s.title(), s.buttons(), s.back(), null, 0);
+                openList(player, s.title(), s.buttons(), s.back(), null, false, 0);
             }
             case ConfirmScreen s -> {
                 say(player, s.body());
@@ -78,8 +78,9 @@ public final class ChestRenderer implements Renderer, Listener {
 
     // ---- list ---------------------------------------------------------------------------------------------
 
+    /** {@code picker}: a choice picker, whose options and Back are terminal answers. */
     private void openList(Player player, String title, List<Button> buttons, Runnable back, Runnable onClose,
-            int page) {
+            boolean picker, int page) {
         int pages = Math.max(1, (buttons.size() + PAGE - 1) / PAGE);
         int current = Math.clamp(page, 0, pages - 1);
         int from = current * PAGE;
@@ -98,7 +99,11 @@ public final class ChestRenderer implements Renderer, Listener {
             int slot = i - from;
             if (b.enabled()) {
                 inventory.setItem(slot, item(b.icon(), b.label()));
-                holder.set(slot, b.action());
+                if (picker) {
+                    holder.setClosing(slot, b.action());
+                } else {
+                    holder.set(slot, b.action());
+                }
             } else {
                 inventory.setItem(slot, item(Material.GRAY_DYE, b.label(), b.disabledReason()));
                 holder.set(slot, () -> say(player, b.disabledReason()));
@@ -107,15 +112,19 @@ public final class ChestRenderer implements Renderer, Listener {
         int row = size - 9;
         if (previous) {
             inventory.setItem(row, item(Material.ARROW, text.plain("menu.previous")));
-            holder.set(row, () -> openList(player, title, buttons, back, onClose, current - 1));
+            holder.set(row, () -> openList(player, title, buttons, back, onClose, picker, current - 1));
         }
         if (back != null) {
             inventory.setItem(row + 4, item(Material.OAK_DOOR, text.plain("menu.back")));
-            holder.set(row + 4, back);
+            if (picker) {
+                holder.setClosing(row + 4, back);
+            } else {
+                holder.set(row + 4, back);
+            }
         }
         if (next) {
             inventory.setItem(row + 8, item(Material.SPECTRAL_ARROW, text.plain("menu.next")));
-            holder.set(row + 8, () -> openList(player, title, buttons, back, onClose, current + 1));
+            holder.set(row + 8, () -> openList(player, title, buttons, back, onClose, picker, current + 1));
         }
         player.openInventory(inventory);
     }
@@ -129,9 +138,9 @@ public final class ChestRenderer implements Renderer, Listener {
         String yes = s.yes() != null ? s.yes() : text.plain("menu.yes");
         String no = s.no() != null ? s.no() : text.plain("menu.no");
         inventory.setItem(CONFIRM_YES, item(Material.LIME_CONCRETE, yes));
-        holder.set(CONFIRM_YES, orNothing(s.onYes()));
+        holder.setClosing(CONFIRM_YES, orNothing(s.onYes()));
         inventory.setItem(CONFIRM_NO, item(Material.RED_CONCRETE, no));
-        holder.set(CONFIRM_NO, orNothing(s.onNo()));
+        holder.setClosing(CONFIRM_NO, orNothing(s.onNo()));
         player.openInventory(inventory);
     }
 
@@ -162,7 +171,7 @@ public final class ChestRenderer implements Renderer, Listener {
                     Material icon = i == f.initial() ? Material.LIME_DYE : Material.PAPER;
                     options.add(new Button(f.options().get(i), icon, true, null, () -> answer.accept(choice)));
                 }
-                openList(player, f.label(), options, cancel, cancel, 0);
+                openList(player, f.label(), options, cancel, cancel, true, 0);
             }
             case ToggleField f -> openToggle(player, f, answer, cancel);
         }
@@ -174,8 +183,12 @@ public final class ChestRenderer implements Renderer, Listener {
         holder.attach(inventory);
         int[] value = {f.initial()};
         String step = String.valueOf(f.step());
-        Runnable redraw = () -> inventory.setItem(PICK_VALUE, item(Material.PAPER,
-            text.plain("menu.number-value", List.of(UiText.strip(f.label()), String.valueOf(value[0])))));
+        Runnable redraw = () -> {
+            String shown = text.plain("menu.number-value",
+                List.of(UiText.strip(f.label()), String.valueOf(value[0])));
+            inventory.setItem(PICK_VALUE, item(Material.PAPER, shown));
+            say(player, shown); // the value is never hover-only
+        };
         redraw.run();
         inventory.setItem(PICK_MINUS, item(Material.RED_STAINED_GLASS_PANE, text.plain("menu.minus", List.of(step))));
         holder.set(PICK_MINUS, () -> {
@@ -188,9 +201,9 @@ public final class ChestRenderer implements Renderer, Listener {
             redraw.run();
         });
         inventory.setItem(PICK_OK, item(Material.LIME_CONCRETE, text.plain("menu.ok")));
-        holder.set(PICK_OK, () -> answer.accept(value[0]));
+        holder.setClosing(PICK_OK, () -> answer.accept(value[0]));
         inventory.setItem(PICK_BACK, item(Material.OAK_DOOR, text.plain("menu.back")));
-        holder.set(PICK_BACK, cancel);
+        holder.setClosing(PICK_BACK, cancel);
         player.openInventory(inventory);
     }
 
@@ -199,11 +212,11 @@ public final class ChestRenderer implements Renderer, Listener {
         Inventory inventory = Bukkit.createInventory(holder, 27, UiText.legacy(f.label()));
         holder.attach(inventory);
         inventory.setItem(CONFIRM_YES, item(Material.LIME_DYE, text.plain("menu.toggle-on")));
-        holder.set(CONFIRM_YES, () -> answer.accept(true));
+        holder.setClosing(CONFIRM_YES, () -> answer.accept(true));
         inventory.setItem(CONFIRM_NO, item(Material.GRAY_DYE, text.plain("menu.toggle-off")));
-        holder.set(CONFIRM_NO, () -> answer.accept(false));
+        holder.setClosing(CONFIRM_NO, () -> answer.accept(false));
         inventory.setItem(PICK_BACK, item(Material.OAK_DOOR, text.plain("menu.back")));
-        holder.set(PICK_BACK, cancel);
+        holder.setClosing(PICK_BACK, cancel);
         player.openInventory(inventory);
     }
 
@@ -239,7 +252,20 @@ public final class ChestRenderer implements Renderer, Listener {
             return;
         }
         Runnable action = holder.action(slot);
-        if (action == null || holder.pending()) {
+        if (action == null || holder.pending() || holder.spent()) {
+            return;
+        }
+        Player player = (Player) event.getWhoClicked();
+        if (holder.isClosing(slot)) {
+            // One answer only: from now on this menu ignores clicks and Esc, and it is closed before the answer runs.
+            holder.spend();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                Inventory open = player.getOpenInventory().getTopInventory();
+                if (open != null && open.getHolder() == holder) {
+                    player.closeInventory(); // Reason.PLUGIN: runs nothing
+                }
+                action.run();
+            });
             return;
         }
         holder.pending(true);
@@ -263,7 +289,7 @@ public final class ChestRenderer implements Renderer, Listener {
             return; // replaced by another menu, closed by us, or the player left
         }
         if (event.getView().getTopInventory().getHolder() instanceof ChestHolder holder
-                && holder.onPlayerClose() != null) {
+                && !holder.spent() && holder.onPlayerClose() != null) {
             Bukkit.getScheduler().runTask(plugin, holder.onPlayerClose());
         }
     }

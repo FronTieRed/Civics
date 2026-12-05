@@ -32,6 +32,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterEach;
@@ -229,6 +230,81 @@ class ChestRendererTest {
         player.closeInventory(InventoryCloseEvent.Reason.PLAYER);
         server.getScheduler().performOneTick();
         assertTrue(hit.isEmpty());
+    }
+
+    /** Clicks without running the scheduler, so several clicks / closes land in the same tick. */
+    InventoryClickEvent clickNoTick(PlayerMock p, int slot) {
+        return new PlayerSimulation(p).simulateInventoryClick(p.getOpenInventory(), LEFT, slot);
+    }
+
+    @Test void confirmAnswersOnceAndCloses() {
+        List<String> hit = new ArrayList<>();
+        chest.show(player, confirm(hit));
+        Inventory menu = top();
+        clickNoTick(player, 11);
+        clickNoTick(player, 11);
+        clickNoTick(player, 15);
+        server.getScheduler().performOneTick();
+        assertEquals(List.of("yes"), hit);
+        Inventory now = top();
+        assertNotSame(menu, now, "the confirm chest is closed after the answer");
+        assertTrue(now == null || !(now.getHolder() instanceof ChestHolder));
+    }
+
+    @Test void confirmYesClickedTwiceAcrossTicksRunsOnce() {
+        List<String> hit = new ArrayList<>();
+        chest.show(player, confirm(hit));
+        InventoryView view = player.getOpenInventory();
+        click(player, 11, LEFT);
+        // A stale second click on the old view (e.g. a laggy client) must not answer again.
+        new PlayerSimulation(player).simulateInventoryClick(view, LEFT, 11);
+        server.getScheduler().performOneTick();
+        assertEquals(List.of("yes"), hit);
+    }
+
+    @Test void lastPickerAnswerThenEscDoesNotCancel() {
+        List<List<Object>> submitted = new ArrayList<>();
+        List<String> cancelled = new ArrayList<>();
+        chest.show(player, new InputScreen("N", List.of(new ToggleField("Public", false)),
+            submitted::add, () -> cancelled.add("cancel")));
+        click(player, 11, LEFT);
+        player.closeInventory(InventoryCloseEvent.Reason.PLAYER);
+        server.getScheduler().performOneTick();
+        assertEquals(List.of(List.of(true)), submitted);
+        assertTrue(cancelled.isEmpty());
+    }
+
+    @Test void answerThenEscInTheSameTickRunsOnlyTheAnswer() {
+        List<List<Object>> submitted = new ArrayList<>();
+        List<String> cancelled = new ArrayList<>();
+        chest.show(player, new InputScreen("N", List.of(new NumberField("Days", 1, 5, 1, 2)),
+            submitted::add, () -> cancelled.add("cancel")));
+        clickNoTick(player, 22);
+        player.closeInventory(InventoryCloseEvent.Reason.PLAYER);
+        server.getScheduler().performOneTick();
+        server.getScheduler().performOneTick();
+        assertEquals(List.of(List.of(2)), submitted);
+        assertTrue(cancelled.isEmpty());
+    }
+
+    @Test void choicePickerAnswersOnce() {
+        List<List<Object>> submitted = new ArrayList<>();
+        chest.show(player, new InputScreen("C", List.of(new ChoiceField("Kind", List.of("Rule", "Ban"), 0)),
+            submitted::add, () -> {}));
+        clickNoTick(player, 0);
+        clickNoTick(player, 1);
+        server.getScheduler().performOneTick();
+        assertEquals(List.of(List.of(0)), submitted);
+    }
+
+    @Test void numberValueIsToldInChat() {
+        chest.show(player, new InputScreen("N", List.of(new NumberField("Max fine", 0, 10, 2, 4)),
+            values -> {}, () -> {}));
+        assertEquals("Max fine: 4", player.nextMessage().replaceAll("§.", ""));
+        click(player, 16, LEFT);
+        assertEquals("Max fine: 6", player.nextMessage().replaceAll("§.", ""));
+        click(player, 10, LEFT);
+        assertEquals("Max fine: 4", player.nextMessage().replaceAll("§.", ""));
     }
 
     @Test void inputAsksFieldsOneAfterAnother() {
