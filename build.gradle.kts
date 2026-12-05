@@ -42,6 +42,12 @@ tasks.processResources {
 
 tasks.test {
     useJUnitPlatform()
+    // A skipped test is a test that silently stopped guarding anything: fail the build instead.
+    afterSuite(KotlinClosure2<TestDescriptor, TestResult, Unit>({ suite, result ->
+        if (suite.parent == null && result.skippedTestCount > 0) {
+            throw GradleException("${result.skippedTestCount} test(s) were skipped; every test must run")
+        }
+    }))
 }
 
 tasks.runServer {
