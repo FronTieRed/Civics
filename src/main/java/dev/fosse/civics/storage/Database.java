@@ -8,6 +8,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
@@ -30,6 +31,8 @@ public final class Database implements AutoCloseable {
     private final Connection conn;
     private final ReentrantLock lock = new ReentrantLock();
     private int depth;
+    /** Id of the open outermost transaction; only touched by the lock holder. */
+    private String txId;
     /** Tasks waiting for the outermost commit of the open transaction; only touched by the lock holder. */
     private final List<Runnable> afterCommit = new ArrayList<>();
     private volatile Consumer<Throwable> afterCommitError = Database::logAfterCommitError;
@@ -69,6 +72,9 @@ public final class Database implements AutoCloseable {
         lock.lock();
         try {
             boolean outermost = depth == 0;
+            if (outermost) {
+                txId = UUID.randomUUID().toString();
+            }
             depth++;
             try {
                 result = work.apply(conn);
@@ -95,6 +101,9 @@ public final class Database implements AutoCloseable {
                 throw new IllegalStateException("Database transaction failed: " + t.getMessage(), t);
             } finally {
                 depth--;
+                if (outermost) {
+                    txId = null;
+                }
             }
         } finally {
             lock.unlock();
@@ -103,6 +112,11 @@ public final class Database implements AutoCloseable {
             runAll(committed); // outside the transaction: a task may open a new one
         }
         return result;
+    }
+
+    /** Id shared by all work in the open outermost transaction of this thread; a fresh id when none is open. */
+    public String txId() {
+        return lock.isHeldByCurrentThread() && txId != null ? txId : UUID.randomUUID().toString();
     }
 
     /**
