@@ -11,6 +11,17 @@ citizen:
   left: '<yellow>You are no longer a citizen.'
   not: '<red>That player is not a citizen.'
   not-you: '<red>You are not a citizen.'
+money:
+  paid: '<green>You paid <0> to <1>.'
+  received: '<green>You received <0> from <1>.'
+  pay-self: '<red>You cannot pay yourself.'
+  pay-unknown: '<red>That player has never joined.'
+  insufficient: '<red>You do not have enough money.'
+  bad-amount: '<red>Enter a whole amount of at least 1.'
+  no-debt: '<red>You owe nothing.'
+  repaid: '<green>You repaid <0>. You still owe <1>.'
+  debt-repaid: '<yellow><0> of your incoming money went to your debt. You still owe <1>.'
+  debt-blocks-leaving: '<red>You cannot leave citizenship while you owe a debt.'
 admin:
   alt-set: '<yellow>Alt status of <0> set to <1>.'
   paused: '<yellow>Civics is now paused.'
