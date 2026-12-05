@@ -349,3 +349,13 @@ tax:
   over-cap: '<red>The <0> may be at most <1>.'
   negative: '<red>The <0> cannot be negative.'
   clamped: '<yellow>The stored <0> exceeds the Charter cap and is limited to <1>.'
+  collected: '<yellow>Taxes for the last period: flat tax <0>, wealth tax <1>. Added to your debt: <2>.'
+  salary-paid: '<green>You received your <1> salary of <0>.'
+  salary-skipped: '<yellow>Your <1> salary of <0> was skipped: the treasury could not pay it. It is not owed later.'
+grant:
+  done: '<green>You granted <0> to <1>.'
+  received: '<green>The Leader granted you <0>: <1>'
+  recorded: '<0> granted <2> to <1>: <3>'
+  self-forbidden: '<red>The Charter does not allow the Leader to grant money to themself.'
+  treasury-short: '<red>The treasury does not hold enough for this grant.'
+  reason-required: '<red>A grant needs a written reason.'
