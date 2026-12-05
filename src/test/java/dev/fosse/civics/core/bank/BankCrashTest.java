@@ -13,8 +13,10 @@ import dev.fosse.civics.core.activity.ActivityTracker;
 import dev.fosse.civics.core.activity.AfkSource;
 import dev.fosse.civics.core.admin.PauseService;
 import dev.fosse.civics.core.bank.FakeInventory.SimulatedCrash;
+import dev.fosse.civics.core.money.MoneyType;
 import dev.fosse.civics.core.notify.RecordType;
 import dev.fosse.civics.core.tax.PeriodCloser;
+import dev.fosse.civics.storage.TestDb;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BankCrashTest {
     /** Port calls in one full run: count, save, remove, save. */
@@ -62,6 +65,12 @@ class BankCrashTest {
             : new State(START_DIAMONDS + N, START_BALANCE - UNITS - FEE, FEE);
     }
 
+    /** Diamond backing: minted by deposits minus burned by withdrawals == rate x net diamonds taken in. */
+    void assertBacking() {
+        assertEquals(10L * (START_DIAMONDS - inv.plainDiamonds()),
+            f.worldSum(MoneyType.DEPOSIT) - f.worldSum(MoneyType.WITHDRAW));
+    }
+
     static Stream<Arguments> crashPoints() {
         List<Arguments> out = new ArrayList<>();
         for (String kind : List.of("deposit", "withdraw")) {
@@ -94,6 +103,7 @@ class BankCrashTest {
         // only a crash after the last save reached disk leaves the inventory in the after state
         boolean lastSaveDone = afterEffect && n == (kind.equals("deposit") ? DEPOSIT_CALLS : WITHDRAW_CALLS);
         assertEquals(lastSaveDone ? after(kind) : before, now);
+        assertBacking();
         if (now.equals(after(kind))) {
             assertTrue(f.notifier.toldKeys().contains("bank.recovered-completed"));
         } else if (f.journalRows() > 0) {
@@ -156,7 +166,78 @@ class BankCrashTest {
         assertEquals(START_BALANCE - UNITS, f.bal(TREASURY), "tax plus the fee");
         assertEquals(1, f.journalRows("DONE"));
         assertTrue(f.ledger.audit().ok());
+        assertBacking();
         assertTrue(f.notifier.toldKeys().contains("bank.recovered-completed"));
+    }
+
+    // --- in-process failures: the server keeps running, the live inventory is the truth ---
+
+    @ParameterizedTest(name = "{0}: port fails once at the save after the item change")
+    @ValueSource(strings = {"deposit", "withdraw"})
+    void inProcessFailureAfterTheItemChangeCompletesAgainstTheLiveInventory(String kind) {
+        inv.failOnce(kind.equals("deposit") ? DEPOSIT_CALLS : WITHDRAW_CALLS);
+        assertThrows(IllegalStateException.class, () -> run(kind));
+
+        assertEquals(after(kind), state());
+        assertEquals(inv.plainDiamonds(), inv.saved(), "the file agrees with the live inventory");
+        assertEquals(1, f.journalRows("DONE"));
+        assertFalse(bank.hasPending(A));
+        assertEquals(0, f.bal(ESCROW));
+        assertTrue(f.ledger.audit().ok());
+        assertBacking();
+    }
+
+    @ParameterizedTest(name = "{0}: port fails once at the item change")
+    @ValueSource(strings = {"deposit", "withdraw"})
+    void inProcessFailureAtTheItemChangeVoids(String kind) {
+        inv.failOnce(kind.equals("deposit") ? DEPOSIT_CALLS - 1 : WITHDRAW_CALLS - 1);
+        assertThrows(IllegalStateException.class, () -> run(kind));
+
+        assertEquals(new State(START_DIAMONDS, START_BALANCE, 0), state());
+        assertEquals(1, f.journalRows("VOID"));
+        assertEquals(0, f.bal(ESCROW));
+        assertTrue(f.ledger.audit().ok());
+        assertBacking();
+    }
+
+    @ParameterizedTest(name = "{0}: step 4 and its in-process recovery both fail in the database")
+    @ValueSource(strings = {"deposit", "withdraw"})
+    void failedStepFourAndFailedRecoveryUndoTheItemChange(String kind) {
+        f.db.run(c -> TestDb.exec(c, "CREATE TRIGGER no_done BEFORE UPDATE ON journal WHEN NEW.state = 'DONE'"
+            + " BEGIN SELECT RAISE(ABORT, 'disk full'); END"));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> run(kind));
+        assertTrue(e.getSuppressed().length > 0, "the recovery failure is kept with the original");
+
+        State before = new State(START_DIAMONDS, START_BALANCE, 0);
+        assertEquals(START_DIAMONDS, inv.plainDiamonds(), "item change undone on the live inventory");
+        assertEquals(START_DIAMONDS, inv.saved(), "and saved");
+        assertTrue(bank.hasPending(A), "the row waits for the next login");
+        assertTrue(f.ledger.audit().ok());
+
+        f.db.run(c -> TestDb.exec(c, "DROP TRIGGER no_done"));
+        inv.crash(); // the player logs in again later
+        bank.recover(A, inv);
+
+        assertEquals(before, state());
+        assertEquals(1, f.journalRows("VOID"));
+        assertEquals(0, f.bal(ESCROW));
+        assertTrue(f.ledger.audit().ok());
+        assertBacking();
+    }
+
+    @Test void recoveryAfterAConfigRateChangeUsesTheRowsUnits() {
+        inv.failAfter(DEPOSIT_CALLS, true); // removal saved, step 4 never ran
+        assertThrows(SimulatedCrash.class, () -> bank.deposit(A, inv, N));
+        assertEquals(10, f.ledger.rate(), "step 2 locked the rate");
+        f.setSettingsRate(5);
+        inv.crash();
+
+        bank.recover(A, inv);
+
+        assertEquals(after("deposit"), state());
+        assertBacking();
+        assertEquals(new BankService.Quote(1, 10, 1, 11), bank.quoteWithdraw(1));
     }
 
     @Test void unexpectedCountBecomesDisputedAndMovesNothing() {

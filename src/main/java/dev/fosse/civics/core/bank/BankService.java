@@ -87,9 +87,10 @@ public final class BankService {
         if (hasPending(player)) {
             return Outcome.fail("bank.recovery-pending");
         }
+        long rate = rate();
         long units;
         try {
-            units = Math.multiplyExact(diamonds, rate());
+            units = Math.multiplyExact(diamonds, rate);
         } catch (ArithmeticException e) {
             return Outcome.fail("bank.bad-amount");
         }
@@ -98,10 +99,18 @@ public final class BankService {
             return Outcome.fail("bank.no-diamonds");
         }
         inv.save();                                                                   // step 1
-        long id = db.tx(c -> insert(c, player, DEPOSIT, diamonds, units, 0, before)); // step 2
-        inv.removeDiamonds(diamonds);                                                 // step 3
-        inv.save();
-        db.run(c -> complete(c, entry(c, id), PENDING));                              // step 4
+        long id = db.tx(c -> {                                                        // step 2
+            ledger.lockRate(rate);
+            return insert(c, player, DEPOSIT, diamonds, units, 0, before);
+        });
+        try {
+            inv.removeDiamonds(diamonds);                                             // step 3
+            inv.save();
+            db.run(c -> complete(c, entry(c, id), PENDING));                          // step 4
+        } catch (RuntimeException e) {
+            settleInProcess(player, inv, e, before, before - diamonds, diamonds);
+            throw e;
+        }
         return Outcome.ok("bank.deposited", Integer.toString(diamonds), Long.toString(units));
     }
 
@@ -132,6 +141,7 @@ public final class BankService {
             if (ledger.balance(account) < q.total()) {
                 return null;
             }
+            ledger.lockRate(q.units() / diamonds);
             long row = insert(c, player, WITHDRAW, diamonds, q.units(), q.fee(), before);
             String why = "bank withdrawal #" + row;
             move(ledger.transfer(account, Ledger.ESCROW, q.units(), MoneyType.WITHDRAW, player, why));
@@ -143,9 +153,14 @@ public final class BankService {
         if (id == null) {
             return Outcome.fail("bank.insufficient");
         }
-        inv.addDiamonds(diamonds);                                                    // step 3
-        inv.save();
-        db.run(c -> complete(c, entry(c, id), PENDING));                              // step 4
+        try {
+            inv.addDiamonds(diamonds);                                                // step 3
+            inv.save();
+            db.run(c -> complete(c, entry(c, id), PENDING));                          // step 4
+        } catch (RuntimeException e) {
+            settleInProcess(player, inv, e, before, before + diamonds, diamonds);
+            throw e;
+        }
         return Outcome.ok("bank.withdrawn", Integer.toString(diamonds), Long.toString(q.units()),
             Long.toString(q.fee()));
     }
@@ -222,13 +237,40 @@ public final class BankService {
 
     // --- steps ---
 
+    /**
+     * Steps 3 or 4 failed while the server keeps running (a database or port error; a real crash never gets here).
+     * The live inventory is the truth: save it so the file agrees, then settle the row against it at once. If that
+     * fails too, undo the item change on the live inventory and save, so the row (still PENDING) meets the "before"
+     * count at the next login and is voided. Failures here are added to {@code failure}, which the caller rethrows.
+     */
+    private void settleInProcess(UUID player, InventoryPort inv, RuntimeException failure, int before, int after,
+                                 int diamonds) {
+        try {
+            inv.save();
+            recover(player, inv);
+            return;
+        } catch (RuntimeException recoveryFailure) {
+            failure.addSuppressed(recoveryFailure);
+        }
+        try {
+            int now = inv.plainDiamonds();
+            if (now == after && after < before && inv.roomForDiamonds() >= diamonds) {
+                inv.addDiamonds(diamonds);    // a deposit's diamonds go back
+            } else if (now == after && after > before) {
+                inv.removeDiamonds(diamonds); // a withdrawal's diamonds are taken back
+            }
+            inv.save();
+        } catch (RuntimeException undoFailure) {
+            failure.addSuppressed(undoFailure);
+        }
+    }
+
     /** Step 4: the money side of a row whose inventory side is on disk. */
     private void complete(Connection c, JournalEntry e, String from) throws SQLException {
         mark(c, e.id(), from, DONE);
         String why = "bank " + e.kind() + " #" + e.id();
         if (DEPOSIT.equals(e.kind())) {
             debts.creditMint(e.player(), e.units(), MoneyType.DEPOSIT, e.player(), why);
-            ledger.lockRate(e.units() / e.diamonds()); // the rate this row was priced at
             return;
         }
         move(ledger.burn(Ledger.ESCROW, e.units(), MoneyType.WITHDRAW, e.player(), why));

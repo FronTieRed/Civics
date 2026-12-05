@@ -153,6 +153,20 @@ class BankServiceTest {
         assertEquals(7, f.ledger.rate());
     }
 
+    @Test void withdrawBeforeAnyDepositLocksTheRate() {
+        f.fund(A, 100); // admin mint, no deposit yet
+        assertTrue(bank.withdraw(A, inv, 1).ok());
+        assertEquals(10, f.ledger.rate());
+        f.setSettingsRate(5);
+        assertEquals(new Quote(1, 10, 0, 10), bank.quoteWithdraw(1));
+    }
+
+    @Test void refusedWithdrawDoesNotLockTheRate() {
+        f.fund(A, 5);
+        assertEquals("bank.insufficient", bank.withdraw(A, inv, 1).key());
+        assertEquals(0, f.ledger.rate());
+    }
+
     @Test void diamondBackingHolds() {
         Random r = new Random(42);
         f.setFeeBp(500);
