@@ -1,0 +1,26 @@
+site_name: Civics
+site_description: A player-run government for a small crossplay Paper server.
+docs_dir: docs
+exclude_docs: |
+  superpowers/
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.superfences
+nav:
+  - Home: index.md
+  - Install: install.md
+  - Configuration: configuration.md
+  - The first election: first-election.md
+  - Town Hall and law lectern: town-hall-and-lectern.md
+  - Commands and permissions: commands.md
+  - Crossplay check (phase 1): crossplay-check.md
