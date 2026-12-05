@@ -1,0 +1,29 @@
+# Civics configuration. Durations: <number><d|h|m|s>, e.g. 14d, 48h.
+leader-title: President
+rejoin-cooldown: 7d
+judge-inactive: 48h
+leader-absent: 10d
+min-turnout: 3
+reopen-after-no-candidates: 7d
+recall-threshold: 0.40
+recall-cooldown: 7d
+statement-max: 200
+law-notice: 24h
+law-title-max: 40
+law-text-max: 1500
+inbox-retention: 30d
+display-zone: UTC
+cancel-word: cancel
+done-word: done
+
+# LuckPerms groups for offices (read by the permission bridge, not part of Settings).
+groups:
+  leader:
+    prefix: "&6[President] "
+    weight: 100
+  police:
+    prefix: "&9[Police] "
+    weight: 80
+  judge:
+    prefix: "&5[Judge] "
+    weight: 90

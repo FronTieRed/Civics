@@ -1,0 +1,165 @@
+package dev.fosse.civics.platform;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.fosse.civics.core.Settings;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.ZoneId;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+class SettingsLoaderTest {
+  private static YamlConfiguration yaml(String text) {
+    YamlConfiguration y = new YamlConfiguration();
+    try {
+      y.loadFromString(text);
+    } catch (InvalidConfigurationException e) {
+      throw new IllegalStateException(e);
+    }
+    return y;
+  }
+
+  private static YamlConfiguration resource(String name) throws Exception {
+    try (InputStream in = SettingsLoaderTest.class.getClassLoader().getResourceAsStream(name)) {
+      assertNotNull(in, name + " must be on the classpath");
+      try (Reader r = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+        return YamlConfiguration.loadConfiguration(r);
+      }
+    }
+  }
+
+  private static Settings load(String config, String charter) {
+    return SettingsLoader.load(yaml(config), yaml(charter));
+  }
+
+  @Test void emptyFilesGiveSpecDefaults() {
+    Settings s = SettingsLoader.load(new YamlConfiguration(), new YamlConfiguration());
+    assertEquals(Settings.defaults(), s);
+    assertEquals("President", s.leaderTitle());   assertEquals(2, s.maxPolice());
+    assertEquals(Duration.ofDays(14), s.term());  assertEquals(Duration.ofHours(48), s.nominations());
+    assertEquals(Duration.ofHours(72), s.voting()); assertEquals(Duration.ofHours(24), s.runoff());
+    assertEquals(3, s.minTurnout());              assertEquals(0.40, s.recallThreshold());
+    assertEquals(Duration.ofDays(7), s.rejoinCooldown()); assertEquals(Duration.ofHours(24), s.lawNotice());
+    assertEquals(Duration.ofDays(10), s.leaderAbsent());  assertEquals(1500, s.lawTextMax());
+  }
+
+  @Test void otherDefaultsMatchSpec() {
+    Settings s = Settings.defaults();
+    assertEquals(Duration.ofHours(48), s.judgeInactive());
+    assertEquals(Duration.ofHours(24), s.turnoutExtension());
+    assertEquals(Duration.ofDays(7), s.reopenAfterNoCandidates());
+    assertEquals(Duration.ofDays(7), s.recallCooldown());
+    assertEquals(200, s.statementMax());
+    assertEquals(40, s.lawTitleMax());
+    assertEquals(Duration.ofDays(30), s.inboxRetention());
+    assertEquals(ZoneId.of("UTC"), s.displayZone());
+    assertEquals("cancel", s.cancelWord());
+    assertEquals("done", s.doneWord());
+  }
+
+  @Test void shippedFilesEqualDefaults() throws Exception {
+    Settings s = SettingsLoader.load(resource("config.yml"), resource("charter.yml"));
+    assertEquals(Settings.defaults(), s);
+  }
+
+  @Test void shippedConfigHasLuckPermsGroups() throws Exception {
+    YamlConfiguration c = resource("config.yml");
+    assertEquals("&6[President] ", c.getString("groups.leader.prefix"));
+    assertEquals(100, c.getInt("groups.leader.weight"));
+    assertEquals("&9[Police] ", c.getString("groups.police.prefix"));
+    assertEquals(80, c.getInt("groups.police.weight"));
+    assertEquals("&5[Judge] ", c.getString("groups.judge.prefix"));
+    assertEquals(90, c.getInt("groups.judge.weight"));
+  }
+
+  @Test void overridesAreRead() {
+    Settings s = load("""
+        leader-title: Chancellor
+        rejoin-cooldown: 3d
+        judge-inactive: 12h
+        leader-absent: 5d
+        min-turnout: 2
+        reopen-after-no-candidates: 2d
+        recall-threshold: 0.5
+        recall-cooldown: 1d
+        statement-max: 100
+        law-notice: 6h
+        law-title-max: 20
+        law-text-max: 800
+        inbox-retention: 10d
+        display-zone: Europe/Amsterdam
+        cancel-word: stop
+        done-word: finish
+        """, """
+        max-police: 4
+        term: 7d
+        nominations: 24h
+        voting: 36h
+        runoff: 12h
+        turnout-extension: 6h
+        """);
+    assertEquals("Chancellor", s.leaderTitle());
+    assertEquals(Duration.ofDays(3), s.rejoinCooldown());
+    assertEquals(Duration.ofHours(12), s.judgeInactive());
+    assertEquals(Duration.ofDays(5), s.leaderAbsent());
+    assertEquals(2, (int) s.minTurnout());
+    assertEquals(Duration.ofDays(2), s.reopenAfterNoCandidates());
+    assertEquals(0.5, s.recallThreshold());
+    assertEquals(Duration.ofDays(1), s.recallCooldown());
+    assertEquals(100, (int) s.statementMax());
+    assertEquals(Duration.ofHours(6), s.lawNotice());
+    assertEquals(20, (int) s.lawTitleMax());
+    assertEquals(800, (int) s.lawTextMax());
+    assertEquals(Duration.ofDays(10), s.inboxRetention());
+    assertEquals(ZoneId.of("Europe/Amsterdam"), s.displayZone());
+    assertEquals("stop", s.cancelWord());
+    assertEquals("finish", s.doneWord());
+    assertEquals(4, (int) s.maxPolice());
+    assertEquals(Duration.ofDays(7), s.term());
+    assertEquals(Duration.ofHours(24), s.nominations());
+    assertEquals(Duration.ofHours(36), s.voting());
+    assertEquals(Duration.ofHours(12), s.runoff());
+    assertEquals(Duration.ofHours(6), s.turnoutExtension());
+  }
+
+  @Test void charterKeysComeFromCharterOnly() {
+    Settings s = load("term: 1d\nmax-police: 9", "");
+    assertEquals(Settings.defaults(), s);
+  }
+
+  @Test void badDurationNamesTheKey() {
+    var ex = assertThrows(IllegalArgumentException.class, () -> load("", "term: soon"));
+    assertTrue(ex.getMessage().contains("term"));
+    var ex2 = assertThrows(IllegalArgumentException.class, () -> load("law-notice: 5 days", ""));
+    assertTrue(ex2.getMessage().contains("law-notice"));
+  }
+
+  @Test void badZoneNamesTheKey() {
+    var ex = assertThrows(IllegalArgumentException.class, () -> load("display-zone: Mars/Olympus", ""));
+    assertTrue(ex.getMessage().contains("display-zone"));
+  }
+
+  @Test void badNumbersNameTheKey() {
+    var a = assertThrows(IllegalArgumentException.class, () -> load("min-turnout: -1", ""));
+    assertTrue(a.getMessage().contains("min-turnout"));
+    var b = assertThrows(IllegalArgumentException.class, () -> load("", "max-police: -2"));
+    assertTrue(b.getMessage().contains("max-police"));
+    var c = assertThrows(IllegalArgumentException.class, () -> load("statement-max: lots", ""));
+    assertTrue(c.getMessage().contains("statement-max"));
+    var d = assertThrows(IllegalArgumentException.class, () -> load("recall-threshold: 1.5", ""));
+    assertTrue(d.getMessage().contains("recall-threshold"));
+  }
+
+  @Test void blankWordsRejected() {
+    var ex = assertThrows(IllegalArgumentException.class, () -> load("cancel-word: ''", ""));
+    assertTrue(ex.getMessage().contains("cancel-word"));
+  }
+}

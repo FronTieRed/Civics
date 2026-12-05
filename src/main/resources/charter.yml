@@ -1,0 +1,7 @@
+# Charter limits (owner only). Durations: <number><d|h|m|s>.
+max-police: 2
+term: 14d
+nominations: 48h
+voting: 72h
+runoff: 24h
+turnout-extension: 24h
