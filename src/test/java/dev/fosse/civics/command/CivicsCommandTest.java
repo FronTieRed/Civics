@@ -13,15 +13,26 @@ import dev.fosse.civics.core.Settings;
 import dev.fosse.civics.core.admin.Locations;
 import dev.fosse.civics.core.admin.Locations.BlockPos;
 import dev.fosse.civics.core.admin.PauseService;
+import dev.fosse.civics.core.bank.BankService;
+import dev.fosse.civics.core.bank.FakeInventory;
 import dev.fosse.civics.core.citizen.CitizenshipService;
 import dev.fosse.civics.core.election.ElectionService;
 import dev.fosse.civics.core.law.LawService;
+import dev.fosse.civics.core.money.AdminMoney;
+import dev.fosse.civics.core.money.DebtService;
+import dev.fosse.civics.core.money.Ledger;
+import dev.fosse.civics.core.money.MoneyType;
+import dev.fosse.civics.core.money.PaymentService;
+import dev.fosse.civics.core.money.PublicLedger;
 import dev.fosse.civics.core.notify.OnlineView;
 import dev.fosse.civics.core.notify.StoredNotifier;
 import dev.fosse.civics.core.office.GroupSync;
 import dev.fosse.civics.core.office.Office;
 import dev.fosse.civics.core.office.OfficeService;
 import dev.fosse.civics.core.player.PlayerDirectory;
+import dev.fosse.civics.core.tax.TaxService;
+import dev.fosse.civics.core.treasury.GrantService;
+import dev.fosse.civics.platform.BankBlocks;
 import dev.fosse.civics.platform.Messages;
 import dev.fosse.civics.storage.Database;
 import dev.fosse.civics.storage.TestDb;
@@ -33,6 +44,7 @@ import dev.fosse.civics.ui.Screen.ListScreen;
 import dev.fosse.civics.ui.Screen.TextScreen;
 import dev.fosse.civics.ui.UiText;
 import dev.fosse.civics.ui.screens.Ctx;
+import dev.fosse.civics.ui.screens.Money;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import java.io.InputStreamReader;
@@ -122,6 +134,7 @@ class CivicsCommandTest {
     PauseService pause;
     Locations locations;
     Ctx ctx;
+    ArgumentType<PlayerSelectorArgumentResolver> playerArg;
     CommandDispatcher<CommandSourceStack> dispatcher;
     final AtomicInteger reloads = new AtomicInteger();
     final Map<UUID, Screen> opened = new LinkedHashMap<>();
@@ -161,7 +174,7 @@ class CivicsCommandTest {
         directory.seen(C, "Carol");
         directory.seen(D, "Dave");
 
-        ArgumentType<PlayerSelectorArgumentResolver> playerArg = new ArgumentType<>() {
+        playerArg = new ArgumentType<>() {
             @Override public PlayerSelectorArgumentResolver parse(StringReader reader) {
                 String word = reader.readUnquotedString();
                 return src -> {
@@ -673,5 +686,273 @@ class CivicsCommandTest {
         List<String> out = console();
         assertEquals(1, out.size(), out.toString());
         assertTrue(out.get(0).contains("reloaded"), out.toString());
+    }
+
+    // ---------------------------------------------------------------- money (phase 2)
+
+    Ledger ledger;
+    BankService bank;
+    BankBlocks banks;
+    final FakeInventory inventory = new FakeInventory();
+    boolean nearBank = true;
+
+    /** Rebuilds ctx with the money bundle and a fresh dispatcher, as when the economy module is enabled. */
+    void economy() {
+        ledger = new Ledger(db, clock);
+        DebtService debts = new DebtService(db, clock, ledger, notifier);
+        TaxService tax = new TaxService(db, clock, () -> settings, offices, notifier);
+        bank = new BankService(db, clock, () -> settings, ledger, debts, tax, notifier);
+        banks = new BankBlocks(db, () -> settings);
+        Money money = new Money(ledger, debts, new PaymentService(ledger, debts, directory, notifier), bank, tax,
+            new GrantService(ledger, debts, offices, directory, () -> settings, notifier),
+            new AdminMoney(ledger, debts, notifier), new PublicLedger(db, directory), p -> nearBank,
+            p -> inventory, banks);
+        ctx = new Ctx(ctx.settings(), clock, citizenship, offices, elections, laws, pause, locations, directory,
+            notifier, ctx.messages(), ctx.menus(), ctx.reload(), money);
+        dispatcher = new CommandDispatcher<>();
+        dispatcher.getRoot().addChild(CivicsCommand.build(ctx, playerArg));
+    }
+
+    void fund(UUID who, long amount) {
+        ledger.mint(Ledger.account(who), amount, MoneyType.ADMIN_MINT, D, "test");
+    }
+
+    long bal(UUID who) {
+        return ledger.balance(Ledger.account(who));
+    }
+
+    static final Set<String> MONEY_LITERALS = Set.of("balance", "pay", "deposit", "debt", "repay", "treasury",
+        "ledger", "debtors", "tax", "salary", "grant", "bank", "unset", "journal", "complete", "void", "rate");
+
+    @Test void moneyCommandsAbsentWhenEconomyModuleOff() {
+        assertNull(ctx.money());
+        Set<String> literals = new HashSet<>();
+        collect(CivicsCommand.build(ctx), literals);
+        for (String money : MONEY_LITERALS) {
+            assertFalse(literals.contains(money), money);
+        }
+        assertFalse(literals.contains("balance"));
+        assertFalse(literals.contains("pay"));
+        assertFalse(literals.contains("deposit"));
+    }
+
+    @Test void moneyCommandsAbsentWhenTheConfigurationTurnsTheModuleOff() {
+        economy();
+        settings = new Settings(settings.leaderTitle(), settings.maxPolice(), settings.rejoinCooldown(),
+            settings.judgeInactive(), settings.leaderAbsent(), settings.term(), settings.nominations(),
+            settings.voting(), settings.runoff(), settings.turnoutExtension(), settings.minTurnout(),
+            settings.reopenAfterNoCandidates(), settings.recallThreshold(), settings.recallCooldown(),
+            settings.statementMax(), settings.lawNotice(), settings.lawTitleMax(), settings.lawTextMax(),
+            settings.inboxRetention(), settings.displayZone(), settings.cancelWord(), settings.doneWord(), false,
+            settings.economy());
+        ctx = new Ctx(() -> settings, clock, citizenship, offices, elections, laws, pause, locations, directory,
+            notifier, ctx.messages(), ctx.menus(), ctx.reload(), ctx.money());
+        Set<String> literals = new HashSet<>();
+        collect(CivicsCommand.build(ctx), literals);
+        assertTrue(literals.stream().noneMatch(MONEY_LITERALS::contains), literals.toString());
+    }
+
+    @Test void moneyTreeHasEveryCommandOfTheSpec() {
+        economy();
+        CommandDispatcher<CommandSourceStack> d = new CommandDispatcher<>();
+        d.getRoot().addChild(CivicsCommand.build(ctx));
+        grantAdmin(alice);
+        Set<String> usage = new HashSet<>(List.of(d.getAllUsage(d.getRoot(), new Source(alice), false)));
+        for (String expected : List.of("civics balance", "civics pay", "civics pay <player>",
+            "civics pay <player> <amount>", "civics deposit", "civics deposit <diamonds>", "civics withdraw",
+            "civics withdraw <diamonds>", "civics debt", "civics repay", "civics repay <amount>", "civics treasury",
+            "civics ledger", "civics debtors", "civics gov tax", "civics gov salary", "civics gov grant",
+            "civics gov grant <player>", "civics gov grant <player> <amount>", "civics admin set bank",
+            "civics admin unset bank", "civics admin balance", "civics admin balance treasury",
+            "civics admin balance <player>", "civics admin balance <player> <amount> <reason>",
+            "civics admin balance treasury <amount> <reason>", "civics admin journal",
+            "civics admin journal <id> complete", "civics admin journal <id> void", "civics admin rate",
+            "civics admin rate <rate>",
+            // phase 1 commands are all still there
+            "civics admin set townhall", "civics admin set lectern", "civics election withdraw")) {
+            assertTrue(usage.contains(expected), expected + " missing from " + usage);
+        }
+    }
+
+    @Test void bankCommandsAwayFromBankAreRefused() throws Exception {
+        economy();
+        nearBank = false;
+        inventory.set(10);
+        fund(ME, 100);
+        dispatch(alice, "civics deposit 3");
+        assertInstanceOf(ListScreen.class, opened(alice), "back to the bank screen, no Confirm");
+        dispatch(alice, "civics withdraw 2");
+        assertInstanceOf(ListScreen.class, opened(alice));
+        opened.clear();
+        dispatch(alice, "civics deposit");
+        dispatch(alice, "civics withdraw");
+        assertFalse(opened(alice) instanceof InputScreen);
+        assertEquals(4, chat(alice).stream().filter(m -> m.contains("Go to a bank")).count());
+        assertEquals(100, bal(ME));
+        assertEquals(10, inventory.plainDiamonds());
+    }
+
+    @Test void depositAndWithdrawAtABankConfirmFirst() throws Exception {
+        economy();
+        inventory.set(5);
+        dispatch(alice, "civics deposit 9");
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("plain diamonds")));
+        dispatch(alice, "civics deposit 3");
+        ConfirmScreen deposit = assertInstanceOf(ConfirmScreen.class, opened(alice));
+        assertEquals(0, bal(ME), "nothing before Yes");
+        deposit.onYes().run();
+        assertEquals(30, bal(ME));
+        assertEquals(2, inventory.plainDiamonds());
+
+        dispatch(alice, "civics withdraw 4");
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("not have enough money")));
+        dispatch(alice, "civics withdraw 2");
+        ConfirmScreen withdraw = assertInstanceOf(ConfirmScreen.class, opened(alice));
+        withdraw.onYes().run();
+        assertEquals(10, bal(ME));
+        assertEquals(4, inventory.plainDiamonds());
+
+        inventory.capacity(4);
+        dispatch(alice, "civics withdraw 1");
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("no room")));
+        dispatch(alice, "civics deposit");
+        assertInstanceOf(InputScreen.class, opened(alice));
+    }
+
+    @Test void payCommandConfirmsAndFallsBackToThePicker() throws Exception {
+        economy();
+        fund(ME, 50);
+        dispatch(alice, "civics pay");
+        ListScreen picker = assertInstanceOf(ListScreen.class, opened(alice));
+        assertTrue(picker.buttons().stream().anyMatch(b -> strip(b.label()).contains("Carol")),
+            "offline players are in the picker");
+        dispatch(alice, "civics pay Bob");
+        assertInstanceOf(InputScreen.class, opened(alice));
+        dispatch(alice, "civics pay Bob 20");
+        ConfirmScreen confirm = assertInstanceOf(ConfirmScreen.class, opened(alice));
+        assertEquals(0, bal(B));
+        confirm.onYes().run();
+        assertEquals(20, bal(B));
+        assertEquals(30, bal(ME));
+        opened.clear();
+        dispatch(alice, "civics pay Alice 5");
+        dispatch(alice, "civics pay Bob 31");
+        assertNull(opened(alice));
+        List<String> said = chat(alice);
+        assertTrue(said.stream().anyMatch(m -> m.contains("cannot pay yourself")), said.toString());
+        assertTrue(said.stream().anyMatch(m -> m.contains("not have enough money")), said.toString());
+    }
+
+    @Test void balanceDebtTreasuryAndLedgerAnswer() throws Exception {
+        economy();
+        fund(ME, 12);
+        dispatch(alice, "civics balance");
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("12 Credits")));
+        dispatch(alice, "civics debt");
+        assertInstanceOf(ListScreen.class, opened(alice));
+        dispatch(alice, "civics repay 3");
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("owe nothing")));
+        dispatch(alice, "civics treasury");
+        assertTrue(text(opened(alice)).contains("Treasury balance"));
+        dispatch(alice, "civics ledger");
+        assertInstanceOf(TextScreen.class, opened(alice));
+        dispatch(alice, "civics debtors");
+        assertTrue(text(opened(alice)).contains("Only the Police"), text(opened(alice)));
+
+        var console = server.getConsoleSender();
+        dispatch(console, "civics treasury");
+        assertTrue(String.join("\n", console()).contains("Treasury balance"));
+        dispatch(console, "civics balance");
+        assertTrue(String.join("\n", console()).contains("Only players"));
+    }
+
+    @Test void governmentMoneyCommandsNeedTheLeader() throws Exception {
+        economy();
+        citizens(ME, B);
+        makeLeader(B);
+        opened.clear();
+        dispatch(alice, "civics gov tax");
+        dispatch(alice, "civics gov salary");
+        dispatch(alice, "civics gov grant");
+        dispatch(alice, "civics gov grant Bob 5");
+        assertNull(opened(alice));
+        assertEquals(4, chat(alice).stream().filter(m -> m.contains("Only the Leader")).count());
+
+        dispatch(bob, "civics gov tax");
+        assertEquals(3, assertInstanceOf(InputScreen.class, opened(bob)).fields().size());
+        dispatch(bob, "civics gov salary");
+        assertEquals(3, assertInstanceOf(InputScreen.class, opened(bob)).fields().size());
+        dispatch(bob, "civics gov grant");
+        assertInstanceOf(ListScreen.class, opened(bob));
+        ledger.mint(Ledger.TREASURY, 40, MoneyType.ADMIN_MINT, D, "test");
+        dispatch(bob, "civics gov grant Alice 25");
+        InputScreen grant = assertInstanceOf(InputScreen.class, opened(bob));
+        assertEquals(25, ((dev.fosse.civics.ui.Field.NumberField) grant.fields().get(0)).initial());
+        opened.clear();
+        dispatch(bob, "civics gov grant Bob 5");
+        assertNull(opened(bob), "no self-grant under the default Charter");
+    }
+
+    @Test void adminBalanceReadsAndAdjustsWithAConfirm() throws Exception {
+        economy();
+        grantAdmin(alice);
+        fund(B, 7);
+        dispatch(alice, "civics admin balance Bob");
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("Bob holds 7 Credits")));
+        dispatch(alice, "civics admin balance treasury 100 seed money");
+        ConfirmScreen add = assertInstanceOf(ConfirmScreen.class, opened(alice));
+        assertEquals(0, ledger.balance(Ledger.TREASURY));
+        add.onYes().run();
+        assertEquals(100, ledger.balance(Ledger.TREASURY));
+        dispatch(alice, "civics admin balance Bob -5 mistake");
+        ((ConfirmScreen) opened(alice)).onYes().run();
+        assertEquals(2, bal(B));
+        dispatch(alice, "civics admin balance Bob 5");
+        assertInstanceOf(InputScreen.class, opened(alice), "no reason: the adjustment screen");
+        dispatch(alice, "civics admin balance");
+        assertInstanceOf(ListScreen.class, opened(alice));
+        opened.clear();
+        dispatch(alice, "civics admin balance Bob 0 nothing");
+        assertNull(opened(alice));
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("must not be zero")));
+
+        dispatch(server.getConsoleSender(), "civics admin balance treasury");
+        assertTrue(String.join("\n", console()).contains("Treasury holds 100 Credits"));
+        assertThrows(CommandSyntaxException.class, () -> dispatch(bob, "civics admin balance Bob"));
+    }
+
+    @Test void adminSetAndUnsetBank() throws Exception {
+        economy();
+        grantAdmin(alice);
+        WorldMock world = server.addSimpleWorld("world");
+        Block block = world.getBlockAt(2, 64, 2);
+        block.setType(Material.GOLD_BLOCK);
+        alice.target = block;
+        dispatch(alice, "civics admin set bank");
+        assertTrue(banks.isBank(block));
+        dispatch(alice, "civics admin unset bank");
+        assertFalse(banks.isBank(block));
+        alice.target = null;
+        dispatch(alice, "civics admin set bank");
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("Look at a block")));
+    }
+
+    @Test void adminJournalAndRate() throws Exception {
+        economy();
+        grantAdmin(alice);
+        opened.clear();
+        dispatch(alice, "civics admin journal 5 complete");
+        assertNull(opened(alice));
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("#5 is not disputed")));
+        dispatch(alice, "civics admin journal");
+        assertInstanceOf(ListScreen.class, opened(alice));
+
+        dispatch(alice, "civics admin rate");
+        assertTrue(chat(alice).stream().anyMatch(m -> m.contains("10 per diamond")));
+        dispatch(alice, "civics admin rate 20");
+        ConfirmScreen rate = assertInstanceOf(ConfirmScreen.class, opened(alice));
+        assertEquals(10, bank.rate(), "nothing before Yes");
+        rate.onYes().run();
+        assertEquals(20, bank.rate());
     }
 }

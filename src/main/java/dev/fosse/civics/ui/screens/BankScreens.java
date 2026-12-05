@@ -94,7 +94,7 @@ public final class BankScreens {
     // ---------------------------------------------------------------- deposit and withdraw
 
     /** Back to the bank screen with a reason unless the economy is on, nothing is pending and a bank is near. */
-    private static boolean atBank(Ctx ctx, Player p) {
+    public static boolean atBank(Ctx ctx, Player p) {
         if (!ctx.economy()) {
             MainMenu.open(ctx, p);
             return false;

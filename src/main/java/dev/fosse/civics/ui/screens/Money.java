@@ -9,6 +9,7 @@ import dev.fosse.civics.core.money.PaymentService;
 import dev.fosse.civics.core.money.PublicLedger;
 import dev.fosse.civics.core.tax.TaxService;
 import dev.fosse.civics.core.treasury.GrantService;
+import dev.fosse.civics.platform.BankBlocks;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.bukkit.entity.Player;
@@ -19,7 +20,8 @@ import org.bukkit.entity.Player;
  *
  * @param nearBank  true when the player stands within reach of a bank block (deposit and withdraw need it)
  * @param inventory the bank's view of a player's inventory
+ * @param banks     the bank blocks an admin sets and unsets
  */
 public record Money(Ledger ledger, DebtService debts, PaymentService payments, BankService bank, TaxService tax,
                     GrantService grants, AdminMoney admin, PublicLedger publicLedger, Predicate<Player> nearBank,
-                    Function<Player, InventoryPort> inventory) {}
+                    Function<Player, InventoryPort> inventory, BankBlocks banks) {}

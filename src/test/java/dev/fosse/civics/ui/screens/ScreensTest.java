@@ -30,6 +30,7 @@ import dev.fosse.civics.core.office.GroupSync;
 import dev.fosse.civics.core.office.Office;
 import dev.fosse.civics.core.office.OfficeService;
 import dev.fosse.civics.core.player.PlayerDirectory;
+import dev.fosse.civics.platform.BankBlocks;
 import dev.fosse.civics.platform.Messages;
 import dev.fosse.civics.storage.Database;
 import dev.fosse.civics.storage.TestDb;
@@ -711,7 +712,7 @@ class ScreensTest {
         Money money = new Money(ledger, debts, new PaymentService(ledger, debts, directory, notifier), bank, tax,
             new GrantService(ledger, debts, offices, directory, () -> settings, notifier),
             new AdminMoney(ledger, debts, notifier), new PublicLedger(db, directory), p -> nearBank,
-            p -> inventory);
+            p -> inventory, new BankBlocks(db, () -> settings));
         ctx = new Ctx(ctx.settings(), ctx.clock(), citizenship, offices, elections, laws, pause, locations, directory,
             notifier, ctx.messages(), ctx.menus(), ctx.reload(), money);
     }
@@ -1081,6 +1082,28 @@ class ScreensTest {
             .grant(ME, C, 30, "Bridge").ok());
         String lines = text(click(open("Public record"), "Treasury ledger"));
         assertTrue(lines.contains("Carol") && lines.contains("Bridge") && lines.contains("30"), lines);
+    }
+
+    @Test void adminSetsAndUnsetsTheBankLookedAt() {
+        economy();
+        grantAdmin();
+        WorldMock world = server.addSimpleWorld("world");
+        Block block = world.getBlockAt(1, 64, 1);
+        block.setType(Material.GOLD_BLOCK);
+        player.target = null;
+        Screen banks = click(open("Admin"), "Set / unset bank");
+        assertEquals(List.of("Set bank", "Unset bank"), labels(banks));
+        click(banks, "Set bank");
+        assertTrue(chat().stream().anyMatch(m -> m.contains("Look at a block")));
+        player.target = block;
+        click(open("Admin", "Set / unset bank"), "Set bank");
+        assertTrue(ctx.money().banks().isBank(block));
+        assertTrue(chat().stream().anyMatch(m -> m.contains("is now a bank")));
+        click(open("Admin", "Set / unset bank"), "Set bank");
+        assertTrue(chat().stream().anyMatch(m -> m.contains("already a bank")));
+        click(open("Admin", "Set / unset bank"), "Unset bank");
+        assertFalse(ctx.money().banks().isBank(block));
+        assertTrue(chat().stream().anyMatch(m -> m.contains("no longer a bank")));
     }
 
     @Test void adminAdjustBalanceConfirmsFirst() {

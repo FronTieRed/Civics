@@ -62,10 +62,8 @@ public final class AdminScreens {
             () -> ctx.open(p, pauseConfirm(ctx, p)))));
 
         if (ctx.economy()) {
-            b.add(gate(admin, noPerm, Button.of(ctx.plain("screen.admin.bank"), Material.GOLD_BLOCK, () -> {
-                ctx.tell(p, "screen.admin.bank-hint");
-                ctx.open(p, screen(ctx, p));
-            })));
+            b.add(gate(admin, noPerm, Button.of(ctx.plain("screen.admin.bank"), Material.GOLD_BLOCK,
+                () -> ctx.open(p, bankScreen(ctx, p)))));
             b.add(gate(admin, noPerm, Button.of(ctx.plain("screen.admin.adjust"), Material.GOLD_INGOT,
                 () -> ctx.open(p, adjustTargets(ctx, p)))));
             String disputed = ctx.plain("screen.admin.disputed");
@@ -112,6 +110,57 @@ public final class AdminScreens {
         }
         BlockPos pos = new BlockPos(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
         guarded(ctx, p, () -> ctx.locations().set(p.getUniqueId(), kind, pos));
+    }
+
+    // ---------------------------------------------------------------- bank blocks (E§4.1)
+
+    /** Set or unset the block the admin looks at. */
+    public static ListScreen bankScreen(Ctx ctx, Player p) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
+        List<Button> b = List.of(
+            Button.of(ctx.plain("screen.admin.bank-set"), Material.GOLD_BLOCK, () -> setBank(ctx, p, true)),
+            Button.of(ctx.plain("screen.admin.bank-unset"), Material.BARRIER, () -> setBank(ctx, p, false)));
+        return new ListScreen(ctx.plain("screen.admin.bank"), ctx.plain("screen.admin.bank-body", String.valueOf(REACH)),
+            b, () -> ctx.open(p, screen(ctx, p)));
+    }
+
+    /** Makes the block looked at a bank ({@code set}) or stops it being one; tells the admin either way. */
+    public static void setBank(Ctx ctx, Player p, boolean set) {
+        if (!ctx.economy()) {
+            MainMenu.open(ctx, p);
+            return;
+        }
+        if (!Ctx.isAdmin(p)) {
+            ctx.tell(p, "screen.reason.admin-only");
+            MainMenu.open(ctx, p);
+            return;
+        }
+        Block block = p.getTargetBlockExact(REACH);
+        if (block == null) {
+            ctx.tell(p, "screen.admin.no-block", String.valueOf(REACH));
+        } else {
+            String[] at = {block.getWorld().getName(), String.valueOf(block.getX()), String.valueOf(block.getY()),
+                String.valueOf(block.getZ())};
+            if (set) {
+                ctx.tell(p, ctx.money().banks().add(block) ? "admin.bank-set" : "admin.bank-already", at);
+            } else {
+                ctx.tell(p, ctx.money().banks().remove(block) ? "admin.bank-unset" : "admin.bank-not-bank", at);
+            }
+        }
+        ctx.open(p, bankScreen(ctx, p));
+    }
+
+    // ---------------------------------------------------------------- exchange rate (E§2.4)
+
+    /** {@code /civics admin rate <new>}: only possible while every balance is zero (the service re-checks). */
+    public static ConfirmScreen rateConfirm(Ctx ctx, Player p, long rate) {
+        String now = String.valueOf(ctx.economy() ? ctx.money().bank().rate() : 0);
+        return ctx.confirm(ctx.plain("screen.admin.rate"),
+            ctx.plain("screen.admin.rate-confirm", String.valueOf(rate), now),
+            () -> moneyGuarded(ctx, p, () -> ctx.money().admin().changeRate(p.getUniqueId(), rate)),
+            () -> ctx.open(p, screen(ctx, p)));
     }
 
     // ---------------------------------------------------------------- first election

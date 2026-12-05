@@ -170,6 +170,11 @@ public final class TreasuryScreens {
 
     /** Amount (at most the treasury) and the written reason. */
     public static void grantInput(Ctx ctx, Player p, UUID target) {
+        grantInput(ctx, p, target, 1);
+    }
+
+    /** As {@link #grantInput(Ctx, Player, UUID)} with the amount field starting at {@code amount} (a command's). */
+    public static void grantInput(Ctx ctx, Player p, UUID target, int amount) {
         if (!ctx.economy()) {
             MainMenu.open(ctx, p);
             return;
@@ -181,7 +186,8 @@ public final class TreasuryScreens {
             return;
         }
         List<Field> fields = List.of(
-            new Field.NumberField(ctx.plain("screen.bank.amount"), 1, BankScreens.cap(treasury), 1, 1),
+            new Field.NumberField(ctx.plain("screen.bank.amount"), 1, BankScreens.cap(treasury), 1,
+                Math.max(1, Math.min(amount, BankScreens.cap(treasury)))),
             new Field.TextField(ctx.plain("screen.treasury.grant-reason"),
                 ctx.plain("screen.treasury.grant-reason-hint"), GRANT_REASON_MAX, false));
         ctx.open(p, new InputScreen(ctx.plain("screen.treasury.grant-title", target.toString()), fields,
