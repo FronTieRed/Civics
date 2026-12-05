@@ -10,6 +10,7 @@ citizen:
   cooldown: '<red>You left recently. You can rejoin in <0>.'
   left: '<yellow>You are no longer a citizen.'
   not: '<red>That player is not a citizen.'
+  not-you: '<red>You are not a citizen.'
 admin:
   alt-set: '<yellow>Alt status of <0> set to <1>.'
   paused: '<yellow>Civics is now paused.'

@@ -262,11 +262,11 @@ class MidTermTest {
         citizens(A, B, C, D, E, F);
         elect(A);
         assertFail("election.no-petition", svc.signPetition(B));
-        assertFail("citizen.not", svc.startPetition(G));
+        assertFail("citizen.not-you", svc.startPetition(G));
         assertTrue(svc.startPetition(B).ok());
         assertFail("election.petition-exists", svc.startPetition(C));
         assertFail("election.already-signed", svc.signPetition(B));
-        assertFail("citizen.not", svc.signPetition(G));
+        assertFail("citizen.not-you", svc.signPetition(G));
         assertEquals(new ElectionService.PetitionView(true, List.of(B), 2), svc.petition());
         assertTrue(notifier.announcedKeys().contains("election.petition-announce"));
     }

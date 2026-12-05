@@ -89,7 +89,7 @@ public final class CitizenshipService {
     public Outcome leave(UUID player) {
         return db.tx(c -> {
             if (!isCitizen(player)) {
-                return Outcome.fail("citizen.not");
+                return Outcome.fail("citizen.not-you");
             }
             for (LeaveBlocker b : blockers) {
                 Optional<Outcome> veto = b.blocks(player);

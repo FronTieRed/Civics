@@ -64,7 +64,7 @@ class CitizenshipServiceTest {
     }
 
     @Test void leaveWhenNotCitizenFails() {
-        assertEquals("citizen.not", svc.leave(A).key());
+        assertEquals("citizen.not-you", svc.leave(A).key());
     }
 
     @Test void altsAreCitizensButNotEligible() {

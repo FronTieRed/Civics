@@ -148,7 +148,7 @@ public final class ElectionService {
                 return Outcome.fail("election.not-nominations");
             }
             if (!citizenship.isCitizen(player)) {
-                return Outcome.fail("citizen.not");
+                return Outcome.fail("citizen.not-you");
             }
             if (citizenship.isAlt(player)) {
                 return Outcome.fail("election.is-alt");
@@ -195,7 +195,7 @@ public final class ElectionService {
                 return Outcome.fail("election.not-on-roll");
             }
             if (!citizenship.isCitizen(voter)) {
-                return Outcome.fail("citizen.not");
+                return Outcome.fail("citizen.not-you");
             }
             if (store.hasVoted(c, r.id(), r.round(), voter)) {
                 return Outcome.fail("election.already-voted");
@@ -623,7 +623,7 @@ public final class ElectionService {
 
     private Optional<Outcome> refuseSigner(UUID leader, UUID player) {
         if (!citizenship.isCitizen(player)) {
-            return Optional.of(Outcome.fail("citizen.not"));
+            return Optional.of(Outcome.fail("citizen.not-you"));
         }
         if (leader.equals(player)) {
             return Optional.of(Outcome.fail("election.petition-leader"));

@@ -369,7 +369,7 @@ class ElectionCycleTest {
         citizenship.setAlt(ADMIN, C, true);
         assertEquals("election.not-nominations", svc.stand(A, "a").key());
         svc.openFirst(ADMIN);
-        assertEquals("citizen.not", svc.stand(E, "e").key());
+        assertEquals("citizen.not-you", svc.stand(E, "e").key());
         assertEquals("election.is-alt", svc.stand(C, "c").key());
         assertEquals("election.statement-too-long", svc.stand(A, "x".repeat(201)).key());
         assertTrue(svc.stand(A, "x".repeat(200)).ok());
@@ -466,7 +466,7 @@ class ElectionCycleTest {
         assertEquals(4, svc.view().rollSize());
         assertEquals(1, svc.view().votesCast());
         assertTrue(citizenship.leave(D).ok());
-        assertEquals("citizen.not", svc.vote(D, id(A)).key());
+        assertEquals("citizen.not-you", svc.vote(D, id(A)).key());
         svc.vote(A, id(A)); svc.vote(B, id(B));
         run(ofHours(72));
         assertEquals(Optional.of(A), offices.leader());
