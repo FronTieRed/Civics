@@ -46,6 +46,16 @@ public final class LawBookPages {
         return sb.substring(0, PAGE_CHARS - ELLIPSIS.length()) + ELLIPSIS;
     }
 
+    /**
+     * Splits text into pages of at most {@link #PAGE_CHARS} characters: greedy at whitespace, a word longer than a
+     * page is hard-split, newlines inside a page are kept. Blank text gives no pages.
+     */
+    public static List<String> split(String s) {
+        List<String> out = new ArrayList<>();
+        split(s, out);
+        return out;
+    }
+
     /** Greedy split at whitespace; a word longer than a page is hard-split. Newlines inside a page are kept. */
     private static void split(String s, List<String> out) {
         int pos = 0;

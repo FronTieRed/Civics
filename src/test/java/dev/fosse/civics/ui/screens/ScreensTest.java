@@ -506,6 +506,43 @@ class ScreensTest {
         assertEquals("Election #4: Bob elected. Totals: Bob: 2, abcdef12: 1.", s);
     }
 
+    @Test void longEntriesAreSplitIntoPagesWithoutLosingText() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; sb.length() < 700; i++) {
+            sb.append(sb.isEmpty() ? "" : " ").append("word").append(i);
+        }
+        String longEntry = sb.toString();
+        List<String> pages = ctx.pages(List.of("short one", longEntry, "after"), "empty");
+        for (String page : pages) {
+            assertTrue(page.length() <= dev.fosse.civics.core.law.LawBookPages.PAGE_CHARS, page.length() + ": " + page);
+        }
+        assertEquals("short one", pages.get(0), "the long entry starts on a page of its own");
+        assertEquals("after", pages.get(pages.size() - 1));
+        List<String> middle = pages.subList(1, pages.size() - 1);
+        assertTrue(middle.size() >= 3);
+        assertEquals(longEntry, String.join(" ", middle), "joined pages reproduce the entry");
+
+        String unbroken = "x".repeat(500);
+        List<String> hard = ctx.pages(List.of(unbroken), "empty");
+        assertTrue(hard.stream().allMatch(p -> p.length() <= dev.fosse.civics.core.law.LawBookPages.PAGE_CHARS));
+        assertEquals(unbroken, String.join("", hard), "an over-long word is hard-split");
+    }
+
+    @Test void longPetitionStatusFitsOnPages() {
+        citizens(ME);
+        for (int i = 0; i < 40; i++) {
+            UUID u = new UUID(1, i);
+            directory.seen(u, "Signer_with_long_name_" + i);
+        }
+        String signers = String.join(", ", java.util.stream.IntStream.range(0, 40)
+            .mapToObj(i -> new UUID(1, i).toString()).toList());
+        List<String> pages = ctx.pages(List.of(ctx.plain("screen.elections.status-petition", "40", "41", signers)),
+            "");
+        assertTrue(pages.size() > 1);
+        assertTrue(pages.stream().allMatch(p -> p.length() <= dev.fosse.civics.core.law.LawBookPages.PAGE_CHARS));
+        assertTrue(String.join(" ", pages).contains("Signer_with_long_name_39"), "the last signer is not cut off");
+    }
+
     @Test void resultsRenderElectionAndRecallOutcomes() {
         Instant at = Instant.parse("2026-01-10T12:00:00Z");
         Map<String, Integer> cands = new LinkedHashMap<>();

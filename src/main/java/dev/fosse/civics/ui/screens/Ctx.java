@@ -127,13 +127,23 @@ public record Ctx(Supplier<Settings> settings, Clock clock, CitizenshipService c
     }
 
     /**
-     * Packs entries (one or more lines each) into book-sized pages, an entry never split across pages unless it
-     * is longer than a page on its own. Never returns an empty list: {@code empty} is the only page then.
+     * Packs entries (one or more lines each) into pages of at most {@link LawBookPages#PAGE_CHARS} characters. An
+     * entry is never split across pages unless it is longer than a page on its own; then it gets pages of its own,
+     * split at word boundaries by {@link LawBookPages#split}, so the Java book (which cuts off overflow) and the
+     * Bedrock form show the same text. Never returns an empty list: {@code empty} is the only page then.
      */
     public List<String> pages(List<String> entries, String empty) {
         List<String> pages = new ArrayList<>();
         StringBuilder page = new StringBuilder();
         for (String e : entries) {
+            if (e.length() > LawBookPages.PAGE_CHARS) {
+                if (!page.isEmpty()) {
+                    pages.add(page.toString());
+                    page.setLength(0);
+                }
+                pages.addAll(LawBookPages.split(e));
+                continue;
+            }
             if (!page.isEmpty() && page.length() + 2 + e.length() > LawBookPages.PAGE_CHARS) {
                 pages.add(page.toString());
                 page.setLength(0);
