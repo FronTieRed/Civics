@@ -74,4 +74,22 @@ class PauseServiceTest {
         pause.resume(ADMIN);
         assertNull(db.tx(c -> TestDb.str(c, "SELECT paused_at FROM government WHERE id = 1")));
     }
+
+    @Test void resumeTellsListenersThePausedDuration() {
+        List<Duration> heard = new java.util.ArrayList<>();
+        pause.onResume(heard::add);
+        assertTrue(pause.pause(ADMIN).ok());
+        clock.advance(Duration.ofHours(6));
+        assertTrue(pause.resume(ADMIN).ok());
+        assertEquals(List.of(Duration.ofHours(6)), heard);
+        assertFalse(pause.resume(ADMIN).ok());
+        assertEquals(1, heard.size(), "a refused resume tells nobody");
+    }
+
+    @Test void aFailingResumeListenerRollsTheResumeBack() {
+        pause.onResume(d -> { throw new IllegalStateException("boom"); });
+        assertTrue(pause.pause(ADMIN).ok());
+        assertThrows(IllegalStateException.class, () -> pause.resume(ADMIN));
+        assertTrue(pause.paused(), "the resume and the anchor shift commit together or not at all");
+    }
 }
