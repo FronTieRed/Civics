@@ -66,7 +66,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * overdue deadline ({@code processDue}) before anything can use the services, then menus, listeners, the command
  * and the once-a-second {@link Ticker}.
  *
- * <p>With the economy module on ({@code economy.enabled}, read at start) the money services are built too: the
+ * <p>With the economy module on ({@code modules.economy}, read at start) the money services are built too: the
  * missed tax periods are closed before any other ledger write, the books are audited, and the activity counter and
  * the period closer join the ticker. With it off nothing of the economy is built or registered and the stored
  * balances stay untouched (E§11). Switching the module on or off needs a restart.

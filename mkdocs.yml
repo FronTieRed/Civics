@@ -1,5 +1,5 @@
 site_name: Civics
-site_description: A player-run government for a small crossplay Paper server.
+site_description: A player-run government and diamond-backed economy for a small crossplay Paper or Purpur server.
 site_url: https://frontiered.github.io/Civics/
 docs_dir: docs
 exclude_docs: |
@@ -23,5 +23,8 @@ nav:
   - Configuration: configuration.md
   - The first election: first-election.md
   - Town Hall and law lectern: town-hall-and-lectern.md
+  - Bank and money: bank-and-money.md
+  - Taxes and treasury: taxes-and-treasury.md
   - Commands and permissions: commands.md
   - Crossplay check (phase 1): crossplay-check.md
+  - Crossplay check (phase 2): crossplay-check-phase-2.md

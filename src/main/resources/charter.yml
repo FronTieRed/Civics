@@ -10,4 +10,4 @@ max-flat-tax: 20              # per period
 max-wealth-tax: 5             # percent
 max-bank-fee: 10              # percent
 max-salary: 50                # per office per period
-leader-self-grant: false      # may the leader pay themselves a salary
+leader-self-grant: false      # may the leader grant treasury money to themself

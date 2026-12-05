@@ -38,6 +38,25 @@ After editing, run `/civics admin reload` (in game or from the console).
 | `cancel-word` | `cancel` | The word that cancels a Java chat prompt. |
 | `done-word` | `done` | The word that finishes a multi-line Java chat prompt (law text). |
 
+### Economy
+
+See [Bank and money](bank-and-money.md) and [Taxes and treasury](taxes-and-treasury.md) for what these do.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `modules.economy` | `true` | Switches the whole economy on or off. **Needs a restart.** When off, nothing of the economy runs and balances stay in the database untouched; the money menus and commands disappear and Civics does not register with Vault. Turning it off with a reload hides the menus and stops tax collection at once, but restart to finish the switch. |
+| `currency-singular` | `Credit` | The currency name for 1. |
+| `currency-plural` | `Credits` | The currency name for any other amount. |
+| `rate` | `10` | Units per diamond. **Locked after the first deposit**: a different value later is ignored with a warning; use `/civics admin rate` instead. At least 1. |
+| `bank-reach` | `5` | How many blocks from a bank block still count as "at the bank" for deposit and withdraw. At least 1. |
+| `tax-period` | `7d` | Length of a tax period. Do not change it once money exists: it renumbers the periods. |
+| `tax-anchor` | `2026-01-05T00:00:00Z` | The instant periods are counted from (a Monday 00:00 UTC), in ISO-8601 UTC form. Do not change it once money exists. |
+| `rate-notice` | `24h` | How long before a tax or salary change takes effect: at the first period that starts at least this long after the change. |
+| `activity-threshold` | `60m` | Active time a citizen needs in a period to be taxed, and an office holder to be paid. |
+| `afk-source` | `auto` | Where AFK status comes from: `auto`, `purpur` or `internal`. See [Activity and AFK](taxes-and-treasury.md#activity-and-afk). A reload applies it. |
+| `idle-after` | `5m` | For the internal AFK check: idle time before a player counts as AFK. |
+| `activity-flush` | `30s` | How often active time is written to the database. A crash loses at most this much. Read at start. |
+
 ### groups
 
 How the LuckPerms groups look. Civics creates each group **only if it does not exist yet**, with this prefix and weight. After that, change the group in LuckPerms itself (`/lp group civics_leader meta ...`). Editing these keys later does not change a group that already exists.
@@ -65,6 +84,13 @@ The charter holds the limits of the constitution. Only the server owner should c
 | `voting` | `72h` | How long voting stays open. |
 | `runoff` | `24h` | How long a runoff vote lasts after a tie for first place. |
 | `turnout-extension` | `24h` | How much longer voting runs (once) when fewer than `min-turnout` votes were cast. |
+| `max-flat-tax` | `20` | The highest flat tax per period the Leader may set. |
+| `max-wealth-tax` | `5` | The highest wealth tax, in percent with at most two decimals (`2.5` means 2.50%). |
+| `max-bank-fee` | `10` | The highest bank fee, in percent with at most two decimals. |
+| `max-salary` | `50` | The highest salary per office per period. |
+| `leader-self-grant` | `false` | Whether the Leader may grant treasury money to themself. |
+
+Lowering a money cap below a rate that is already set limits that rate to the new cap for every period not yet closed, and announces it to all citizens at start and after a reload. See [Charter caps](taxes-and-treasury.md#charter-caps).
 
 !!! tip "Testing a whole election quickly"
     Set `nominations: 1m`, `voting: 1m` and `runoff: 1m` in `charter.yml`, then run `/civics admin reload`.

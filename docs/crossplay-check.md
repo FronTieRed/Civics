@@ -12,7 +12,7 @@ Leave a box empty until you have seen the row work on that client.
 
 **Setup:** Paper 26.3, LuckPerms, Geyser-Spigot and Floodgate-Spigot, Civics.
 
-- The console shows `Civics enabled with Bedrock forms (Floodgate).`
+- The console shows `Civics enabled with Bedrock forms (Floodgate)`, followed by `, economy on.` or `, economy off.`
 - A Town Hall and a law lectern are set.
 - For quick elections, set `nominations: 1m`, `voting: 1m` and `runoff: 1m` in `charter.yml`, then run `/civics admin reload`.
 
@@ -33,7 +33,7 @@ Leave a box empty until you have seen the row work on that client.
 | Right-click / tap the Town Hall block opens the main menu | [ ] | [ ] | [ ] | |
 | Commands without arguments open the picker (for example `/civics gov dismiss`) | [ ] | [ ] | [ ] | |
 
-Rows of the design matrix that belong to later phases (bank, pay, arrest, cases, sentences, escape routes, release) are not part of phase 1.
+Rows of the design matrix that belong to later phases are not part of phase 1. The bank and pay rows are on [Crossplay check, phase 2](crossplay-check-phase-2.md); arrest, cases, sentences, escape routes and release come with phase 3.
 
 ## Must be checked on a real Bedrock client
 
