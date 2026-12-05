@@ -85,3 +85,18 @@ election:
   result-not-recalled: 'Recall vote #<0>: <1> not recalled. Totals: <2>.'
   recall-cancelled: '<yellow>Recall vote #<0> was cancelled: the term ended or the office fell vacant.'
   result-recall-cancelled: 'Recall vote #<0>: cancelled without a result.'
+law:
+  enacted: '<gold>Law #<0> "<1>" was enacted. It takes effect after the notice period.'
+  repealed: '<gold>Law #<0> "<1>" was repealed.'
+  in-effect: '<gold>Law #<0> "<1>" is now in effect.'
+  unknown: '<red>There is no law #<0>.'
+  already-repealed: '<red>Law #<0> has already been repealed.'
+  title-blank: '<red>A law needs a title.'
+  text-blank: '<red>A law needs text.'
+  title-too-long: '<red>The title can be at most <0> characters.'
+  text-too-long: '<red>The text can be at most <0> characters.'
+  bad-number: '<red>Fines and jail time cannot be negative.'
+lawbook:
+  index: 'Laws of the land'
+  pending: 'pending'
+  continued: 'Continued in /civics laws'
