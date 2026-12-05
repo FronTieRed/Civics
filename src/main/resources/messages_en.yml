@@ -1,0 +1,3 @@
+# All player-facing text. Placeholders <0>, <1>... are filled with plain (unparsed) arguments.
+# Formatting uses MiniMessage tags. Each task adds the keys its code uses; MessagesTest checks that
+# every key passed to Outcome / tell / announce / record / plain / component exists here.
