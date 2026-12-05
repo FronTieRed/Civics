@@ -162,4 +162,50 @@ class SettingsLoaderTest {
     var ex = assertThrows(IllegalArgumentException.class, () -> load("cancel-word: ''", ""));
     assertTrue(ex.getMessage().contains("cancel-word"));
   }
+
+  private static final java.util.List<String> POSITIVE_CHARTER =
+      java.util.List.of("term", "nominations", "voting", "runoff", "turnout-extension");
+  private static final java.util.List<String> POSITIVE_CONFIG = java.util.List.of(
+      "reopen-after-no-candidates", "recall-cooldown", "leader-absent", "law-notice");
+  private static final java.util.List<String> ZERO_OK_CONFIG =
+      java.util.List.of("rejoin-cooldown", "inbox-retention");
+
+  private static Settings loadKey(String key, String value) {
+    String line = key + ": " + value;
+    return POSITIVE_CHARTER.contains(key) ? load("", line) : load(line, "");
+  }
+
+  @Test void zeroDurationsRejectedWhereAStepMustAdvance() {
+    for (String key : concat(POSITIVE_CHARTER, POSITIVE_CONFIG)) {
+      for (String zero : java.util.List.of("0d", "0h", "0m", "0s")) {
+        var ex = assertThrows(IllegalArgumentException.class, () -> loadKey(key, zero), key + "=" + zero);
+        assertTrue(ex.getMessage().startsWith("Invalid setting '" + key + "': "), ex.getMessage());
+      }
+    }
+  }
+
+  @Test void zeroAllowedForCooldownAndRetention() {
+    Settings s = load("rejoin-cooldown: 0d\ninbox-retention: 0s", "");
+    assertEquals(Duration.ZERO, s.rejoinCooldown());
+    assertEquals(Duration.ZERO, s.inboxRetention());
+  }
+
+  @Test void overflowingDurationsRejectedForEveryKey() {
+    java.util.List<String> all = new java.util.ArrayList<>(concat(POSITIVE_CHARTER, POSITIVE_CONFIG));
+    all.addAll(ZERO_OK_CONFIG);
+    all.add("judge-inactive");
+    for (String key : all) {
+      for (String big : java.util.List.of("3651d", "9223372036854775807d", "99999999999999999999s")) {
+        var ex = assertThrows(IllegalArgumentException.class, () -> loadKey(key, big), key + "=" + big);
+        assertTrue(ex.getMessage().startsWith("Invalid setting '" + key + "': "), ex.getMessage());
+      }
+      loadKey(key, "3650d");
+    }
+  }
+
+  private static java.util.List<String> concat(java.util.List<String> a, java.util.List<String> b) {
+    java.util.List<String> out = new java.util.ArrayList<>(a);
+    out.addAll(b);
+    return out;
+  }
 }

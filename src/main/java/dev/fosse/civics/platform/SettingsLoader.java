@@ -18,18 +18,18 @@ public final class SettingsLoader {
         integer(charter, "max-police", d.maxPolice(), 0),
         duration(config, "rejoin-cooldown", d.rejoinCooldown()),
         duration(config, "judge-inactive", d.judgeInactive()),
-        duration(config, "leader-absent", d.leaderAbsent()),
-        duration(charter, "term", d.term()),
-        duration(charter, "nominations", d.nominations()),
-        duration(charter, "voting", d.voting()),
-        duration(charter, "runoff", d.runoff()),
-        duration(charter, "turnout-extension", d.turnoutExtension()),
+        positive(config, "leader-absent", d.leaderAbsent()),
+        positive(charter, "term", d.term()),
+        positive(charter, "nominations", d.nominations()),
+        positive(charter, "voting", d.voting()),
+        positive(charter, "runoff", d.runoff()),
+        positive(charter, "turnout-extension", d.turnoutExtension()),
         integer(config, "min-turnout", d.minTurnout(), 0),
-        duration(config, "reopen-after-no-candidates", d.reopenAfterNoCandidates()),
+        positive(config, "reopen-after-no-candidates", d.reopenAfterNoCandidates()),
         fraction(config, "recall-threshold", d.recallThreshold()),
-        duration(config, "recall-cooldown", d.recallCooldown()),
+        positive(config, "recall-cooldown", d.recallCooldown()),
         integer(config, "statement-max", d.statementMax(), 1),
-        duration(config, "law-notice", d.lawNotice()),
+        positive(config, "law-notice", d.lawNotice()),
         integer(config, "law-title-max", d.lawTitleMax(), 1),
         integer(config, "law-text-max", d.lawTextMax(), 1),
         duration(config, "inbox-retention", d.inboxRetention()),
@@ -54,6 +54,13 @@ public final class SettingsLoader {
     } catch (IllegalArgumentException e) {
       throw bad(key, e.getMessage(), e);
     }
+  }
+
+  /** A duration that must be greater than zero: deadlines built from it must move forward. */
+  private static Duration positive(ConfigurationSection s, String key, Duration fallback) {
+    Duration d = duration(s, key, fallback);
+    if (d.isZero()) throw bad(key, "must be greater than zero", null);
+    return d;
   }
 
   private static int integer(ConfigurationSection s, String key, int fallback, int min) {

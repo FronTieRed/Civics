@@ -7,6 +7,9 @@ import java.util.regex.Pattern;
 public final class Durations {
   private static final Pattern FORMAT = Pattern.compile("^(\\d+)([dhms])$");
 
+  /** Largest duration any setting may hold; keeps {@code Instant.plus} far from overflow. */
+  public static final Duration MAX = Duration.ofDays(3650);
+
   private Durations() {}
 
   /** Human-readable: the two largest non-zero adjacent units, e.g. {@code 6d 23h}, {@code 5h 10m}, {@code 45s}. */
@@ -24,7 +27,7 @@ public final class Durations {
     return "0s";
   }
 
-  /** Parses values like {@code 14d}, {@code 48h}, {@code 30m}, {@code 45s}. */
+  /** Parses values like {@code 14d}, {@code 48h}, {@code 30m}, {@code 45s}; at most {@link #MAX}. */
   public static Duration parse(String text) {
     if (text == null) throw new IllegalArgumentException("duration is null");
     Matcher m = FORMAT.matcher(text);
@@ -35,8 +38,9 @@ public final class Durations {
     } catch (NumberFormatException e) {
       throw new IllegalArgumentException("invalid duration: '" + text + "'", e);
     }
+    Duration d;
     try {
-      return switch (m.group(2)) {
+      d = switch (m.group(2)) {
         case "d" -> Duration.ofDays(n);
         case "h" -> Duration.ofHours(n);
         case "m" -> Duration.ofMinutes(n);
@@ -45,5 +49,9 @@ public final class Durations {
     } catch (ArithmeticException e) {
       throw new IllegalArgumentException("duration too large: '" + text + "'", e);
     }
+    if (d.compareTo(MAX) > 0) {
+      throw new IllegalArgumentException("duration too large: '" + text + "' (at most 3650d)");
+    }
+    return d;
   }
 }

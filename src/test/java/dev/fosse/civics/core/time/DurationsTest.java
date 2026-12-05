@@ -27,4 +27,16 @@ class DurationsTest {
     for (String s : List.of("", "14", "d", "-3d", "1.5h", "2w"))
       assertThrows(IllegalArgumentException.class, () -> Durations.parse(s), s);
   }
+
+  @Test void rejectsNull() {
+    assertThrows(IllegalArgumentException.class, () -> Durations.parse(null));
+  }
+
+  @Test void rejectsOverflowAndValuesAboveTheCap() {
+    assertEquals(Duration.ofDays(3650), Durations.parse("3650d"));
+    assertEquals(Durations.MAX, Duration.ofDays(3650));
+    for (String s : List.of("3651d", "87601h", "9223372036854775807d", "99999999999999999999s",
+        "9223372036854775807s"))
+      assertThrows(IllegalArgumentException.class, () -> Durations.parse(s), s);
+  }
 }
