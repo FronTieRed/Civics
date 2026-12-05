@@ -58,12 +58,12 @@ public final class ElectionService {
     static final String KIND_LEADER = "LEADER";
     static final String KIND_RECALL = "RECALL";
     static final String CLOSED = ElectionStore.CLOSED;
-    static final String OUTCOME_NO_CANDIDATES = "NO_CANDIDATES";
-    static final String OUTCOME_NO_VOTES = "NO_VOTES";
-    static final String OUTCOME_REJECTED = "REJECTED";
-    static final String OUTCOME_RECALLED = "RECALLED";
-    static final String OUTCOME_NOT_RECALLED = "NOT_RECALLED";
-    static final String OUTCOME_RECALL_CANCELLED = "RECALL_CANCELLED";
+    public static final String OUTCOME_NO_CANDIDATES = "NO_CANDIDATES";
+    public static final String OUTCOME_NO_VOTES = "NO_VOTES";
+    public static final String OUTCOME_REJECTED = "REJECTED";
+    public static final String OUTCOME_RECALLED = "RECALLED";
+    public static final String OUTCOME_NOT_RECALLED = "NOT_RECALLED";
+    public static final String OUTCOME_RECALL_CANCELLED = "RECALL_CANCELLED";
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z");
 
     /**

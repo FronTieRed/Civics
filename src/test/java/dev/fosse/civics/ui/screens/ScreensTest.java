@@ -1,0 +1,643 @@
+package dev.fosse.civics.ui.screens;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.fosse.civics.FakeClock;
+import dev.fosse.civics.core.Settings;
+import dev.fosse.civics.core.admin.Locations;
+import dev.fosse.civics.core.admin.Locations.BlockPos;
+import dev.fosse.civics.core.admin.PauseService;
+import dev.fosse.civics.core.citizen.CitizenshipService;
+import dev.fosse.civics.core.election.ElectionPhase;
+import dev.fosse.civics.core.election.ElectionService;
+import dev.fosse.civics.core.election.ElectionService.Result;
+import dev.fosse.civics.core.law.Law;
+import dev.fosse.civics.core.law.LawService;
+import dev.fosse.civics.core.notify.OnlineView;
+import dev.fosse.civics.core.notify.StoredNotifier;
+import dev.fosse.civics.core.office.GroupSync;
+import dev.fosse.civics.core.office.Office;
+import dev.fosse.civics.core.office.OfficeService;
+import dev.fosse.civics.core.player.PlayerDirectory;
+import dev.fosse.civics.platform.Messages;
+import dev.fosse.civics.storage.Database;
+import dev.fosse.civics.storage.TestDb;
+import dev.fosse.civics.ui.Button;
+import dev.fosse.civics.ui.Field;
+import dev.fosse.civics.ui.Field.NumberField;
+import dev.fosse.civics.ui.Field.TextField;
+import dev.fosse.civics.ui.Field.ToggleField;
+import dev.fosse.civics.ui.Menus;
+import dev.fosse.civics.ui.Screen;
+import dev.fosse.civics.ui.Screen.ConfirmScreen;
+import dev.fosse.civics.ui.Screen.InputScreen;
+import dev.fosse.civics.ui.Screen.ListScreen;
+import dev.fosse.civics.ui.Screen.TextScreen;
+import dev.fosse.civics.ui.UiText;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.Plugin;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
+
+class ScreensTest {
+    static final UUID ME = new UUID(0, 1), B = new UUID(0, 2), C = new UUID(0, 3), D = new UUID(0, 4);
+
+    /** MockBukkit does not implement getTargetBlockExact; the test decides which block is looked at. */
+    static final class LookingPlayer extends PlayerMock {
+        Block target;
+
+        LookingPlayer(ServerMock server, String name, UUID id) {
+            super(server, name, id);
+        }
+
+        @Override public Block getTargetBlockExact(int maxDistance) {
+            return target;
+        }
+    }
+
+    static final class NoGroupSync implements GroupSync {
+        @Override public void set(UUID player, Office office, boolean member) {}
+        @Override public void reconcile(Map<UUID, Office> holders) {}
+    }
+
+    ServerMock server;
+    Plugin plugin;
+    LookingPlayer player;
+    Database db;
+    FakeClock clock;
+    Settings settings;
+    StoredNotifier notifier;
+    CitizenshipService citizenship;
+    OfficeService offices;
+    PlayerDirectory directory;
+    ElectionService elections;
+    LawService laws;
+    PauseService pause;
+    Locations locations;
+    Ctx ctx;
+    final Map<UUID, Screen> opened = new LinkedHashMap<>();
+    final List<Screen> history = new ArrayList<>();
+
+    @BeforeEach void setUp() throws Exception {
+        server = MockBukkit.mock();
+        plugin = MockBukkit.createMockPlugin();
+        player = new LookingPlayer(server, "Alice", ME);
+        server.addPlayer(player);
+        db = TestDb.fresh();
+        clock = new FakeClock();
+        settings = Settings.defaults();
+        OnlineView nobody = new OnlineView() {
+            @Override public Set<UUID> online() { return Set.of(); }
+            @Override public void send(UUID to, String key, List<String> args) {}
+        };
+        notifier = new StoredNotifier(db, clock, nobody, () -> citizenship.citizens());
+        citizenship = new CitizenshipService(db, clock, settings, notifier);
+        offices = new OfficeService(db, clock, settings, citizenship, notifier, new NoGroupSync());
+        directory = new PlayerDirectory(db, clock);
+        elections = new ElectionService(db, clock, settings, citizenship, offices, directory, notifier, new Random(7L));
+        laws = new LawService(db, clock, settings, offices, notifier);
+        pause = new PauseService(db, clock, notifier);
+        locations = new Locations(db, notifier);
+        YamlConfiguration yaml = new YamlConfiguration();
+        try (var r = new InputStreamReader(Files.newInputStream(Path.of("src/main/resources/messages_en.yml")),
+                StandardCharsets.UTF_8)) {
+            yaml.load(r);
+        }
+        Menus menus = new Menus((p, screen) -> {
+            opened.put(p.getUniqueId(), screen);
+            history.add(screen);
+        }, null, u -> false);
+        ctx = new Ctx(() -> settings, clock, citizenship, offices, elections, laws, pause, locations, directory,
+            notifier, new Messages(yaml), menus, () -> {});
+        directory.seen(ME, "Alice");
+        directory.seen(B, "Bob");
+        directory.seen(C, "Carol");
+        directory.seen(D, "Dave");
+    }
+
+    @AfterEach void tearDown() {
+        MockBukkit.unmock();
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    static String strip(String legacy) {
+        return UiText.strip(legacy);
+    }
+
+    static List<String> labels(Screen s) {
+        return ((ListScreen) s).buttons().stream().map(b -> strip(b.label())).toList();
+    }
+
+    static Button button(Screen s, String label) {
+        assertInstanceOf(ListScreen.class, s, "expected a list screen to find " + label);
+        return ((ListScreen) s).buttons().stream().filter(b -> strip(b.label()).equals(label)).findFirst()
+            .orElseThrow(() -> new AssertionError("no button " + label + " in " + labels(s)));
+    }
+
+    /** Presses an enabled button and returns the screen it opened. */
+    Screen click(Screen s, String label) {
+        Button b = button(s, label);
+        assertTrue(b.enabled(), label + " should be enabled but: " + b.disabledReason());
+        opened.remove(ME);
+        b.action().run();
+        return opened.get(ME);
+    }
+
+    Screen main() {
+        return MainMenu.screen(ctx, player);
+    }
+
+    Screen open(String... path) {
+        Screen s = main();
+        for (String label : path) {
+            s = click(s, label);
+        }
+        return s;
+    }
+
+    Screen submit(Screen s, List<Object> values) {
+        assertInstanceOf(InputScreen.class, s);
+        opened.remove(ME);
+        ((InputScreen) s).onSubmit().accept(values);
+        return opened.get(ME);
+    }
+
+    Screen yes(Screen s) {
+        assertInstanceOf(ConfirmScreen.class, s);
+        opened.remove(ME);
+        ((ConfirmScreen) s).onYes().run();
+        return opened.get(ME);
+    }
+
+    Screen no(Screen s) {
+        assertInstanceOf(ConfirmScreen.class, s);
+        opened.remove(ME);
+        ((ConfirmScreen) s).onNo().run();
+        return opened.get(ME);
+    }
+
+    List<String> chat() {
+        List<String> out = new ArrayList<>();
+        String m;
+        while ((m = player.nextMessage()) != null) {
+            out.add(strip(m));
+        }
+        return out;
+    }
+
+    static String text(Screen s) {
+        assertInstanceOf(TextScreen.class, s);
+        return String.join("\n", ((TextScreen) s).pages());
+    }
+
+    void citizens(UUID... ids) {
+        for (UUID u : ids) {
+            assertTrue(citizenship.join(u).ok());
+        }
+    }
+
+    void makeLeader(UUID who) {
+        offices.installLeader(who, clock.instant().plus(settings.term()));
+    }
+
+    /** Citizens ME, B, C (and D); B and C stand; nominations close, so a two-candidate vote is open. */
+    void twoCandidateVote() {
+        citizens(ME, B, C, D);
+        assertTrue(elections.openFirst(D).ok());
+        assertTrue(elections.stand(B, "Bob for Leader").ok());
+        assertTrue(elections.stand(C, "Carol cares").ok());
+        clock.advance(settings.nominations());
+        elections.processDue();
+        assertEquals(ElectionPhase.VOTING, elections.view().phase());
+    }
+
+    void grantAdmin() {
+        player.addAttachment(plugin, Ctx.ADMIN_PERMISSION, true);
+    }
+
+    // ---------------------------------------------------------------- brief tests
+
+    @Test void mainMenuOrderIsFixed() {
+        assertEquals(List.of("Citizenship", "Elections", "Law book", "Government", "Public record", "Inbox (0)",
+            "Admin"), labels(main()));
+        assertNull(((ListScreen) main()).back(), "the main menu is the root");
+    }
+
+    @Test void governmentDisabledForNonLeaderWithReason() {
+        Button gov = button(main(), "Government");
+        assertFalse(gov.enabled());
+        assertNotNull(gov.disabledReason());
+        assertFalse(strip(gov.disabledReason()).isBlank());
+        assertTrue(strip(gov.disabledReason()).contains(settings.leaderTitle()), gov.disabledReason());
+
+        citizens(ME);
+        makeLeader(ME);
+        assertTrue(button(main(), "Government").enabled());
+        assertEquals(List.of("Appoint Police", "Appoint Judge", "Dismiss", "Enact law", "Repeal law", "Resign"),
+            labels(open("Government")));
+    }
+
+    @Test void adminNeedsThePermission() {
+        Button admin = button(main(), "Admin");
+        assertFalse(admin.enabled());
+        assertFalse(strip(admin.disabledReason()).isBlank());
+        grantAdmin();
+        assertTrue(button(main(), "Admin").enabled());
+        assertEquals(List.of("Set Town Hall", "Set law lectern", "Open first election", "Flag alt", "Pause"),
+            labels(open("Admin")));
+    }
+
+    @Test void voteFlowEndsInConfirmAndCastsOnce() {
+        twoCandidateVote();
+        Screen ballot = open("Elections", "Vote");
+        assertEquals(Set.of("Bob", "Carol"), Set.copyOf(labels(ballot)), "ballot order is the service's");
+        assertTrue(strip(((ListScreen) ballot).body()).contains("Bob for Leader"), "statements are shown");
+
+        Screen confirm = click(ballot, "Bob");
+        assertInstanceOf(ConfirmScreen.class, confirm);
+        assertTrue(strip(((ConfirmScreen) confirm).body()).contains("Bob"));
+        assertFalse(elections.hasVoted(ME));
+
+        Screen afterNo = no(confirm);
+        assertFalse(elections.hasVoted(ME));
+        assertEquals(labels(ballot), labels(afterNo), "No goes back to the ballot");
+
+        confirm = click(afterNo, "Bob");
+        Screen afterYes = yes(confirm);
+        assertTrue(elections.hasVoted(ME));
+        assertEquals(1, elections.view().votesCast());
+        assertTrue(chat().stream().anyMatch(m -> m.contains("Your vote has been cast")));
+        assertTrue(labels(afterYes).contains("Vote"), "Yes re-opens the Elections screen");
+
+        // A stale second Yes (double press) is refused by the service; still one ballot.
+        ((ConfirmScreen) confirm).onYes().run();
+        assertEquals(1, elections.view().votesCast());
+        assertTrue(chat().stream().anyMatch(m -> m.contains("already voted")));
+    }
+
+    @Test void votedPlayerSeesVoteDisabled() {
+        twoCandidateVote();
+        assertTrue(button(open("Elections"), "Vote").enabled());
+        assertTrue(elections.vote(ME, C.toString()).ok());
+        Button vote = button(open("Elections"), "Vote");
+        assertFalse(vote.enabled());
+        assertTrue(strip(vote.disabledReason()).contains("already voted"), vote.disabledReason());
+    }
+
+    @Test void standFlowPassesStatementThrough() {
+        citizens(ME, B);
+        assertTrue(elections.openFirst(B).ok());
+        Screen input = open("Elections", "Stand");
+        assertInstanceOf(InputScreen.class, input);
+        List<Field> fields = ((InputScreen) input).fields();
+        assertEquals(1, fields.size());
+        TextField statement = assertInstanceOf(TextField.class, fields.get(0));
+        assertEquals(settings.statementMax(), statement.maxLength());
+        assertFalse(statement.multiline());
+
+        Screen confirm = submit(input, List.of("hello"));
+        assertInstanceOf(ConfirmScreen.class, confirm);
+        assertTrue(strip(((ConfirmScreen) confirm).body()).contains("hello"));
+        assertTrue(elections.view().candidates().isEmpty(), "nothing happens before Yes");
+
+        yes(confirm);
+        assertEquals(List.of(new dev.fosse.civics.core.election.ElectionView.Candidate(ME, "hello")),
+            elections.view().candidates());
+        assertFalse(button(open("Elections"), "Stand").enabled(), "already a candidate");
+    }
+
+    @Test void standCancelGoesBackToElections() {
+        citizens(ME, B);
+        elections.openFirst(B);
+        Screen input = open("Elections", "Stand");
+        opened.remove(ME);
+        ((InputScreen) input).onCancel().run();
+        assertTrue(labels(opened.get(ME)).contains("Stand"));
+        assertTrue(elections.view().candidates().isEmpty());
+    }
+
+    @Test void enactFlowCollectsFourFieldsInOrder() {
+        citizens(ME);
+        makeLeader(ME);
+        Screen input = open("Government", "Enact law");
+        List<Field> f = ((InputScreen) input).fields();
+        assertEquals(4, f.size());
+        TextField title = assertInstanceOf(TextField.class, f.get(0));
+        assertEquals(40, title.maxLength());
+        assertFalse(title.multiline());
+        TextField body = assertInstanceOf(TextField.class, f.get(1));
+        assertEquals(1500, body.maxLength());
+        assertTrue(body.multiline());
+        NumberField fine = assertInstanceOf(NumberField.class, f.get(2));
+        NumberField jail = assertInstanceOf(NumberField.class, f.get(3));
+        assertEquals(0, fine.min());
+        assertEquals(0, jail.min());
+        assertEquals(List.of("Title", "Text", "Max fine", "Max jail (minutes)"),
+            f.stream().map(x -> strip(x.label())).toList());
+
+        Screen confirm = submit(input, List.of("No diving", "Do not dive in the pool.", 50, 10));
+        assertInstanceOf(ConfirmScreen.class, confirm);
+        assertTrue(strip(((ConfirmScreen) confirm).body()).contains("No diving"));
+        assertTrue(laws.all().isEmpty());
+
+        yes(confirm);
+        assertEquals(1, laws.all().size());
+        Law law = laws.all().get(0);
+        assertEquals("No diving", law.title());
+        assertEquals("Do not dive in the pool.", law.text());
+        assertEquals(50, law.maxFine());
+        assertEquals(10, law.maxJailMinutes());
+        assertEquals(ME, law.enactedBy());
+    }
+
+    @Test void everyIrreversibleActionPassesThroughConfirm() {
+        twoCandidateVote();
+        makeLeader(ME);
+        assertTrue(offices.appoint(ME, C, Office.POLICE).ok());
+        assertTrue(laws.enact(ME, "Old law", "Some text.", 0, 0).ok());
+
+        // leave
+        assertInstanceOf(ConfirmScreen.class, open("Citizenship", "Leave citizenship"));
+        assertTrue(citizenship.isCitizen(ME));
+        // vote
+        assertInstanceOf(ConfirmScreen.class, open("Elections", "Vote", "Bob"));
+        assertFalse(elections.hasVoted(ME));
+        // enact
+        Screen enact = submit(open("Government", "Enact law"), List.of("New law", "Text.", 0, 0));
+        assertInstanceOf(ConfirmScreen.class, enact);
+        assertEquals(1, laws.all().size());
+        // repeal
+        Screen repealPicker = open("Government", "Repeal law");
+        assertEquals(List.of("#1 Old law [pending]"), labels(repealPicker));
+        assertInstanceOf(ConfirmScreen.class, click(repealPicker, "#1 Old law [pending]"));
+        assertNull(laws.get(1).orElseThrow().repealedAt());
+        // resign
+        assertInstanceOf(ConfirmScreen.class, open("Government", "Resign"));
+        assertEquals(Optional.of(ME), offices.leader());
+        // appoint (Police and Judge); C already holds Police, so only B and D are offered
+        Screen police = open("Government", "Appoint Police");
+        assertEquals(List.of("Bob", "Dave"), labels(police));
+        assertInstanceOf(ConfirmScreen.class, click(police, "Bob"));
+        assertEquals(List.of(C), offices.police());
+        assertInstanceOf(ConfirmScreen.class, open("Government", "Appoint Judge", "Bob"));
+        assertEquals(Optional.empty(), offices.judge());
+        // dismiss
+        Screen holders = open("Government", "Dismiss");
+        assertEquals(List.of("Carol (Police)"), labels(holders));
+        assertInstanceOf(ConfirmScreen.class, click(holders, "Carol (Police)"));
+        assertEquals(List.of(C), offices.police());
+    }
+
+    @Test void otherConfirmedActionsAlsoConfirmFirst() {
+        grantAdmin();
+        citizens(ME, B, C);
+        // open first election
+        Screen open = open("Admin", "Open first election");
+        assertInstanceOf(ConfirmScreen.class, open);
+        assertEquals(ElectionPhase.NONE, elections.view().phase());
+        yes(open);
+        assertEquals(ElectionPhase.NOMINATIONS, elections.view().phase());
+        assertFalse(button(open("Admin"), "Open first election").enabled());
+        // withdraw
+        assertTrue(elections.stand(ME, "me").ok());
+        Screen withdraw = open("Elections", "Withdraw");
+        assertInstanceOf(ConfirmScreen.class, withdraw);
+        assertEquals(1, elections.view().candidates().size());
+        yes(withdraw);
+        assertEquals(0, elections.view().candidates().size());
+        // flag alt: picker -> toggle -> confirm
+        Screen picker = open("Admin", "Flag alt");
+        assertEquals(List.of("Alice", "Bob", "Carol"), labels(picker));
+        Screen toggle = click(picker, "Bob");
+        ToggleField t = assertInstanceOf(ToggleField.class, ((InputScreen) toggle).fields().get(0));
+        assertFalse(t.initial());
+        Screen altConfirm = submit(toggle, List.of(true));
+        assertInstanceOf(ConfirmScreen.class, altConfirm);
+        assertFalse(citizenship.isAlt(B));
+        yes(altConfirm);
+        assertTrue(citizenship.isAlt(B));
+        assertEquals(List.of("Alice", "Bob (alt)", "Carol"), labels(open("Admin", "Flag alt")));
+        // pause / resume
+        Screen pauseConfirm = open("Admin", "Pause");
+        assertInstanceOf(ConfirmScreen.class, pauseConfirm);
+        assertFalse(pause.paused());
+        yes(pauseConfirm);
+        assertTrue(pause.paused());
+        Screen resumeConfirm = open("Admin", "Resume");
+        assertInstanceOf(ConfirmScreen.class, resumeConfirm);
+        assertTrue(pause.paused());
+        yes(resumeConfirm);
+        assertFalse(pause.paused());
+    }
+
+    @Test void recallPetitionStartAndSignConfirmFirst() {
+        citizens(ME, B, C, D);
+        makeLeader(D);
+        // A TERM row is needed for petitions: run a one-candidate confirmation that everyone approves.
+        assertTrue(elections.openFirst(D).ok());
+        assertTrue(elections.stand(D, "again").ok());
+        clock.advance(settings.nominations());
+        elections.processDue();
+        for (UUID u : List.of(ME, B, C)) {
+            assertTrue(elections.vote(u, ElectionService.YES).ok());
+        }
+        clock.advance(settings.voting());
+        elections.processDue();
+        assertEquals(ElectionPhase.TERM, elections.view().phase());
+
+        Screen elec = open("Elections");
+        assertEquals(List.of("Status", "Stand", "Withdraw", "Vote", "Results", "Sign recall petition",
+            "Start recall petition"), labels(elec));
+        assertFalse(button(elec, "Sign recall petition").enabled());
+        Screen start = click(elec, "Start recall petition");
+        assertInstanceOf(ConfirmScreen.class, start);
+        assertFalse(elections.petition().open());
+        yes(start);
+        assertTrue(elections.petition().open());
+        assertEquals(List.of(ME), elections.petition().signers());
+
+        assertFalse(button(open("Elections"), "Start recall petition").enabled());
+        assertFalse(button(open("Elections"), "Sign recall petition").enabled(), "already signed");
+    }
+
+    @Test void inboxOpeningMarksRead() {
+        notifier.tell(ME, "office.appointed", "police");
+        notifier.tell(ME, "office.appointed-announce", B.toString(), "judge");
+        assertEquals(2, notifier.unread(ME).size());
+        assertEquals("Inbox (2)", labels(main()).get(5));
+
+        Screen inbox = click(main(), "Inbox (2)");
+        String body = text(inbox);
+        assertTrue(body.contains("You have been appointed to the office of police."), body);
+        assertTrue(body.contains("Bob has been appointed judge."), body);
+        assertFalse(body.contains(B.toString()), "UUIDs are shown as names");
+        assertTrue(notifier.unread(ME).isEmpty());
+        assertEquals("Inbox (0)", labels(main()).get(5));
+        assertNotNull(((TextScreen) inbox).back());
+    }
+
+    // ---------------------------------------------------------------- extra coverage
+
+    @Test void uuidArgumentsAreShownAsNames() {
+        UUID stranger = UUID.fromString("abcdef12-0000-0000-0000-000000000009");
+        String s = strip(ctx.plain("election.result-elected", "4", B.toString(),
+            B + ": 2, " + stranger + ": 1"));
+        assertEquals("Election #4: Bob elected. Totals: Bob: 2, abcdef12: 1.", s);
+    }
+
+    @Test void resultsRenderElectionAndRecallOutcomes() {
+        Instant at = Instant.parse("2026-01-10T12:00:00Z");
+        Map<String, Integer> cands = new LinkedHashMap<>();
+        cands.put(B.toString(), 2);
+        cands.put(C.toString(), 1);
+        Map<String, Integer> yesNo = new LinkedHashMap<>();
+        yesNo.put(ElectionService.YES, 3);
+        yesNo.put(ElectionService.NO, 1);
+        assertEquals("#1 (2026-01-10 12:00): Bob elected. Totals: Bob 2, Carol 1.",
+            strip(ElectionScreens.resultLine(ctx, new Result(1, at, B.toString(), cands))));
+        assertEquals("#2 (2026-01-10 12:00): nobody stood.",
+            strip(ElectionScreens.resultLine(ctx, new Result(2, at, ElectionService.OUTCOME_NO_CANDIDATES, Map.of()))));
+        assertEquals("#3 (2026-01-10 12:00): no votes were cast.",
+            strip(ElectionScreens.resultLine(ctx, new Result(3, at, ElectionService.OUTCOME_NO_VOTES, Map.of()))));
+        Map<String, Integer> rejected = new LinkedHashMap<>();
+        rejected.put(ElectionService.YES, 1);
+        rejected.put(ElectionService.NO, 3);
+        assertEquals("#4 (2026-01-10 12:00): the only candidate was not confirmed. Totals: Yes 1, No 3.",
+            strip(ElectionScreens.resultLine(ctx, new Result(4, at, ElectionService.OUTCOME_REJECTED, rejected))));
+        assertEquals("Recall #5 (2026-01-10 12:00): the Leader was recalled. Totals: Yes 3, No 1.",
+            strip(ElectionScreens.resultLine(ctx, new Result(5, at, ElectionService.OUTCOME_RECALLED, yesNo))));
+        assertEquals("Recall #6 (2026-01-10 12:00): the Leader stays. Totals: Yes 3, No 1.",
+            strip(ElectionScreens.resultLine(ctx, new Result(6, at, ElectionService.OUTCOME_NOT_RECALLED, yesNo))));
+        assertEquals("Recall #7 (2026-01-10 12:00): cancelled without a result.",
+            strip(ElectionScreens.resultLine(ctx, new Result(7, at, ElectionService.OUTCOME_RECALL_CANCELLED,
+                Map.of()))));
+    }
+
+    @Test void resultsScreenListsClosedElections() {
+        assertTrue(text(open("Elections", "Results")).contains("No results yet."));
+        citizens(ME, B);
+        elections.openFirst(B);
+        clock.advance(settings.nominations());
+        elections.processDue();
+        String results = text(open("Elections", "Results"));
+        assertTrue(results.contains("nobody stood"), results);
+    }
+
+    @Test void confirmationVoteOffersYesAndNo() {
+        citizens(ME, B, C);
+        elections.openFirst(C);
+        elections.stand(B, "only me");
+        clock.advance(settings.nominations());
+        elections.processDue();
+        Screen ballot = open("Elections", "Vote");
+        assertEquals(List.of("Yes", "No"), labels(ballot));
+        assertTrue(strip(((ListScreen) ballot).body()).contains("Bob"));
+        yes(click(ballot, "No"));
+        assertTrue(elections.hasVoted(ME));
+    }
+
+    @Test void citizenshipJoinAndLeave() {
+        Screen cit = open("Citizenship");
+        assertEquals(List.of("Become a citizen", "My status"), labels(cit));
+        click(cit, "Become a citizen");
+        assertTrue(citizenship.isCitizen(ME));
+        assertTrue(chat().stream().anyMatch(m -> m.contains("You are now a citizen.")));
+        Screen leave = open("Citizenship", "Leave citizenship");
+        Screen back = no(leave);
+        assertTrue(citizenship.isCitizen(ME));
+        assertEquals(List.of("Leave citizenship", "My status"), labels(back));
+        yes(open("Citizenship", "Leave citizenship"));
+        assertFalse(citizenship.isCitizen(ME));
+        assertTrue(text(open("Citizenship", "My status")).contains("You are not a citizen."));
+    }
+
+    @Test void lawBookListsLawsWithPendingMark() {
+        citizens(ME);
+        makeLeader(ME);
+        assertTrue(laws.enact(ME, "No diving", "Do not dive in the pool.", 0, 0).ok());
+        assertEquals(List.of("#1 No diving [pending]"), labels(open("Law book")));
+        clock.advance(settings.lawNotice());
+        Screen book = open("Law book");
+        assertEquals(List.of("#1 No diving"), labels(book));
+        String t = text(click(book, "#1 No diving"));
+        assertTrue(t.contains("Do not dive in the pool."), t);
+        assertTrue(laws.repeal(ME, 1).ok());
+        assertEquals(List.of(), labels(open("Law book")));
+    }
+
+    @Test void publicRecordShowsEntriesWithNames() {
+        citizens(ME, B);
+        makeLeader(ME);
+        laws.enact(ME, "No diving", "Text.", 0, 0);
+        offices.appoint(ME, B, Office.JUDGE);
+        assertEquals(List.of("Laws", "Election results", "Admin overrides"), labels(open("Public record")));
+        assertTrue(text(open("Public record", "Laws")).contains("No diving"));
+        assertTrue(text(open("Public record", "Admin overrides")).contains("No entries."));
+        grantAdmin();
+        yes(open("Admin", "Pause"));
+        String admin = text(open("Public record", "Admin overrides"));
+        assertTrue(admin.contains("Alice paused Civics."), admin);
+    }
+
+    @Test void confirmedGovernmentActionsTakeEffectAndReopen() {
+        citizens(ME, B, C, D);
+        makeLeader(ME);
+        Screen after = yes(open("Government", "Appoint Police", "Bob"));
+        assertEquals(List.of(B), offices.police());
+        assertTrue(labels(after).contains("Appoint Police"), "re-opens Government");
+        yes(open("Government", "Appoint Judge", "Carol"));
+        assertEquals(Optional.of(C), offices.judge());
+        assertFalse(button(open("Government"), "Appoint Judge").enabled());
+        yes(open("Government", "Dismiss", "Bob (Police)"));
+        assertEquals(List.of(), offices.police());
+        laws.enact(ME, "Old law", "x", 0, 0);
+        yes(open("Government", "Repeal law", "#1 Old law [pending]"));
+        assertNotNull(laws.get(1).orElseThrow().repealedAt());
+        assertFalse(button(open("Government"), "Repeal law").enabled());
+        Screen afterResign = yes(open("Government", "Resign"));
+        assertEquals(Optional.empty(), offices.leader());
+        assertEquals(labels(main()), labels(afterResign), "resigning goes back to the main menu");
+    }
+
+    @Test void setLocationsUseTheBlockLookedAt() {
+        grantAdmin();
+        WorldMock world = server.addSimpleWorld("world");
+        player.target = null;
+        click(open("Admin"), "Set Town Hall");
+        assertEquals(Optional.empty(), locations.get(Locations.Kind.TOWN_HALL));
+        assertTrue(chat().stream().anyMatch(m -> m.contains("Look at a block")));
+
+        Block block = world.getBlockAt(3, 64, -7);
+        block.setType(Material.STONE);
+        player.target = block;
+        click(open("Admin"), "Set Town Hall");
+        assertEquals(Optional.of(new BlockPos("world", 3, 64, -7)), locations.get(Locations.Kind.TOWN_HALL));
+
+        click(open("Admin"), "Set law lectern");
+        assertEquals(Optional.empty(), locations.get(Locations.Kind.LAW_LECTERN), "stone is not a lectern");
+        block.setType(Material.LECTERN);
+        click(open("Admin"), "Set law lectern");
+        assertEquals(Optional.of(new BlockPos("world", 3, 64, -7)), locations.get(Locations.Kind.LAW_LECTERN));
+    }
+}
