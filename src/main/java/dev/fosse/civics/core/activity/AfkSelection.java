@@ -16,31 +16,29 @@ public final class AfkSelection {
 
     public static AfkSource choose(AfkMode mode, Optional<AfkSource> purpur, int idleTimeoutMinutes,
                                    AfkSource internal, Log log) {
-        switch (mode) {
-            case INTERNAL -> {
-                return use(internal, log);
-            }
+        return switch (mode) {
+            case INTERNAL -> use(internal, log);
             case PURPUR -> {
                 if (purpur.isEmpty()) {
                     log.warn("afk-source is purpur but this server has no Purpur AFK; using " + internal.describe());
-                    return internal;
+                    yield internal;
                 }
                 if (idleTimeoutMinutes == 0) {
                     log.warn("Purpur idle timeout is 0: nobody will ever be AFK until a timeout is set");
                 }
-                return use(purpur.get(), log);
+                yield use(purpur.get(), log);
             }
-            default -> {
+            case AUTO -> {
                 if (purpur.isPresent() && idleTimeoutMinutes != 0) {
-                    return use(purpur.get(), log);
+                    yield use(purpur.get(), log);
                 }
                 if (purpur.isPresent()) {
                     log.info("Purpur idle timeout is 0, using " + internal.describe());
-                    return internal;
+                    yield internal;
                 }
-                return use(internal, log);
+                yield use(internal, log);
             }
-        }
+        };
     }
 
     private static AfkSource use(AfkSource source, Log log) {

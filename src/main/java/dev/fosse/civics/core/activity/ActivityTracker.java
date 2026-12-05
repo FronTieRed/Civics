@@ -14,6 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * Counts active seconds per player and period. One second is added per {@link #tick} to each online player who is
@@ -23,13 +24,13 @@ import java.util.function.LongSupplier;
 public final class ActivityTracker {
     private final Database db;
     private final Clock clock;
-    private final AfkSource afk;
+    private final Supplier<AfkSource> afk;
     private final BooleanSupplier paused;
     private final LongSupplier currentPeriod;
     private final List<BiConsumer<UUID, Integer>> listeners = new CopyOnWriteArrayList<>();
     private final Map<UUID, Map<Long, Integer>> pending = new HashMap<>();
 
-    public ActivityTracker(Database db, Clock clock, AfkSource afk, BooleanSupplier paused,
+    public ActivityTracker(Database db, Clock clock, Supplier<AfkSource> afk, BooleanSupplier paused,
                            LongSupplier currentPeriod) {
         this.db = db;
         this.clock = clock;
@@ -49,8 +50,9 @@ public final class ActivityTracker {
         }
         long period = currentPeriod.getAsLong();
         List<UUID> counted = new ArrayList<>();
+        AfkSource source = afk.get();
         for (UUID id : online) {
-            if (!afk.isAfk(id)) {
+            if (!source.isAfk(id)) {
                 counted.add(id);
             }
         }
@@ -59,10 +61,22 @@ public final class ActivityTracker {
                 pending.computeIfAbsent(id, k -> new HashMap<>()).merge(period, 1, Integer::sum);
             }
         }
+        RuntimeException failure = null; // a throwing listener must not skip the others; rethrown at the end
         for (UUID id : counted) {
             for (BiConsumer<UUID, Integer> l : listeners) {
-                l.accept(id, 1);
+                try {
+                    l.accept(id, 1);
+                } catch (RuntimeException e) {
+                    if (failure == null) {
+                        failure = e;
+                    } else {
+                        failure.addSuppressed(e);
+                    }
+                }
             }
+        }
+        if (failure != null) {
+            throw failure;
         }
     }
 

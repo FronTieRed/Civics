@@ -23,13 +23,13 @@ class ActivityTrackerTest {
     boolean paused;
     long period;
     ActivityTracker tracker;
+    AfkSource source = new AfkSource() {
+        @Override public boolean isAfk(UUID p) { return afk.contains(p); }
+        @Override public String describe() { return "test"; }
+    };
 
     ActivityTracker newTracker() {
-        AfkSource source = new AfkSource() {
-            @Override public boolean isAfk(UUID p) { return afk.contains(p); }
-            @Override public String describe() { return "test"; }
-        };
-        return new ActivityTracker(db, clock, source, () -> paused, () -> period);
+        return new ActivityTracker(db, clock, () -> source, () -> paused, () -> period);
     }
 
     @BeforeEach void setUp() {
@@ -81,5 +81,24 @@ class ActivityTrackerTest {
         tracker.tick(List.of(A, B));
         tracker.tick(List.of(A));
         assertEquals(List.of(A + ":1", A + ":1"), calls);
+    }
+
+    @Test void swappedSourceTakesEffectOnTheNextTick() {
+        tracker.tick(List.of(A));
+        source = new AfkSource() {
+            @Override public boolean isAfk(UUID p) { return true; }
+            @Override public String describe() { return "all afk"; }
+        };
+        tracker.tick(List.of(A));
+        assertEquals(1, tracker.seconds(A, 0));
+    }
+
+    @Test void aThrowingListenerDoesNotSkipTheOthers() {
+        List<UUID> seen = new ArrayList<>();
+        tracker.addListener((id, s) -> { throw new IllegalStateException("bad listener"); });
+        tracker.addListener((id, s) -> seen.add(id));
+        assertThrows(IllegalStateException.class, () -> tracker.tick(List.of(A, B)));
+        assertEquals(List.of(A, B), seen);
+        assertEquals(1, tracker.seconds(B, 0));
     }
 }
