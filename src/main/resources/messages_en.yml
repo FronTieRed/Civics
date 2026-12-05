@@ -10,3 +10,18 @@ citizen:
   not: '<red>That player is not a citizen.'
 admin:
   alt-set: '<yellow>Alt status of <0> set to <1>.'
+office:
+  not-leader: '<red>Only the Leader can do that.'
+  not-citizen: '<red><0> is not a citizen.'
+  is-alt: '<red><0> is marked as an alt and cannot hold office.'
+  already-holds: '<red><0> already holds an office.'
+  police-full: '<red>All Police seats are filled.'
+  judge-taken: '<red>The Judge seat is already filled.'
+  self: '<red>The Leader cannot appoint themself.'
+  dismiss-not-holder: '<red><0> holds no appointed office.'
+  appointed: '<green>You have been appointed to the office of <0>.'
+  appointed-announce: '<yellow><0> has been appointed <1>.'
+  appointed-done: '<green><0> is now <1>.'
+  dismissed: '<yellow>You have been dismissed from the office of <0>.'
+  dismissed-announce: '<yellow><0> has been dismissed from <1>.'
+  dismissed-done: '<yellow><0> is no longer <1>.'
