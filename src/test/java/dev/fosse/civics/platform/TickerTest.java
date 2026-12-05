@@ -70,12 +70,51 @@ class TickerTest {
             new Job("fine", 1, other::incrementAndGet)));
         t.start();
         server.getScheduler().performTicks(20 * 3);
-        assertEquals(3, calls.get());
+        assertEquals(2, calls.get(), "runs at 1 s, then backs off: 2 s, then waits until 4 s");
         assertEquals(3, other.get());
-        assertEquals(3, logged.size());
+        assertEquals(1, logged.size(), "the same failure is logged once");
         assertEquals(Level.SEVERE, logged.get(0).getLevel());
         assertTrue(logged.get(0).getMessage().contains("broken"), logged.get(0).getMessage());
         assertEquals("boom", logged.get(0).getThrown().getMessage());
+    }
+
+    @Test void aFailingJobBacksOffDoublingToAMinuteAndResetsOnSuccess() {
+        List<Long> runs = new ArrayList<>();
+        AtomicInteger second = new AtomicInteger();
+        String[] message = {"boom"};
+        boolean[] failing = {true};
+        Ticker t = new Ticker(plugin, log, List.of(
+            new Job("clock", 1, second::incrementAndGet),
+            new Job("broken", 1, () -> {
+                runs.add((long) second.get());
+                if (failing[0]) throw new IllegalStateException(message[0]);
+            })));
+        t.start();
+        server.getScheduler().performTicks(20 * 250);
+        // delays 1, 2, 4, 8, 16, 32, then capped at 60
+        assertEquals(List.of(1L, 2L, 4L, 8L, 16L, 32L, 64L, 124L, 184L, 244L), runs);
+        assertEquals(1, logged.size());
+
+        message[0] = "another problem";       // a different failure is logged again
+        server.getScheduler().performTicks(20 * 60);
+        assertEquals(304L, runs.get(runs.size() - 1));
+        assertEquals(2, logged.size());
+        assertEquals("another problem", logged.get(1).getThrown().getMessage());
+
+        failing[0] = false;                    // success: back to every second
+        server.getScheduler().performTicks(20 * 60);
+        assertTrue(runs.contains(364L), runs.toString());
+        assertEquals(List.of(364L, 365L, 366L, 367L, 368L, 369L, 370L), runs.subList(runs.indexOf(364L), runs.size()));
+        int before = runs.size();
+        server.getScheduler().performTicks(20 * 3);
+        assertEquals(before + 3, runs.size());
+
+        failing[0] = true;                     // a fresh failure after a success starts over at 1 s and is logged
+        message[0] = "boom";
+        server.getScheduler().performTicks(20 * 4);
+        assertEquals(3, logged.stream().filter(r -> r.getLevel() == Level.SEVERE).count());
+        assertTrue(logged.stream().anyMatch(r -> r.getLevel() == Level.INFO && r.getMessage().contains("broken")),
+            "recovery is logged");
     }
 
     @Test void stopCancelsTheTask() {

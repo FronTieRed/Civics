@@ -17,7 +17,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** Leader, Police and Judge state. Powers are checked here, never against permission groups. */
+/**
+ * Leader, Police and Judge state. Powers are checked here, never against permission groups. Group changes are made
+ * only after the transaction that caused them commits.
+ */
 public final class OfficeService {
     private final Database db;
     private final Clock clock;
@@ -114,7 +117,7 @@ public final class OfficeService {
                 ps.setString(2, office.name());
                 ps.executeUpdate();
             }
-            sync.set(target, office, true);
+            db.afterCommit(() -> sync.set(target, office, true));
             String name = office.name().toLowerCase(java.util.Locale.ROOT);
             notifier.tell(target, "office.appointed", name);
             notifier.announce("office.appointed-announce", target.toString(), name);
@@ -151,9 +154,10 @@ public final class OfficeService {
                 ps.executeUpdate();
             }
             if (previous.isPresent() && !previous.get().equals(winner)) {
-                sync.set(previous.get(), Office.LEADER, false);
+                UUID former = previous.get();
+                db.afterCommit(() -> sync.set(former, Office.LEADER, false));
             }
-            sync.set(winner, Office.LEADER, true);
+            db.afterCommit(() -> sync.set(winner, Office.LEADER, true));
         });
     }
 
@@ -164,7 +168,7 @@ public final class OfficeService {
                     "UPDATE government SET leader = NULL, term_ends_at = NULL WHERE id = 1")) {
                 ps.executeUpdate();
             }
-            previous.ifPresent(p -> sync.set(p, Office.LEADER, false));
+            previous.ifPresent(p -> db.afterCommit(() -> sync.set(p, Office.LEADER, false)));
         });
     }
 
@@ -189,7 +193,7 @@ public final class OfficeService {
                 ps.setString(1, player.toString());
                 ps.executeUpdate();
             }
-            sync.set(player, office, false);
+            db.afterCommit(() -> sync.set(player, office, false));
         });
     }
 

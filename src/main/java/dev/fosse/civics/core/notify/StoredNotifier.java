@@ -14,7 +14,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** Notifier backed by the {@code inbox} and {@code records} tables. */
+/**
+ * Notifier backed by the {@code inbox} and {@code records} tables. Inbox and record rows are written inside the
+ * caller's transaction; chat messages to online players are sent only after it commits ({@link Database#afterCommit}).
+ */
 public final class StoredNotifier implements Notifier {
     private static final char SEP = '\u001F';
 
@@ -53,7 +56,7 @@ public final class StoredNotifier implements Notifier {
     public void tell(UUID to, String key, String... args) {
         List<String> a = List.of(args);
         if (online.online().contains(to)) {
-            online.send(to, key, a);
+            db.afterCommit(() -> online.send(to, key, a));
         } else {
             store(to, key, a);
         }
@@ -63,9 +66,11 @@ public final class StoredNotifier implements Notifier {
     public void announce(String key, String... args) {
         List<String> a = List.of(args);
         Set<UUID> here = new HashSet<>(online.online());
-        for (UUID u : here) {
-            online.send(u, key, a);
-        }
+        db.afterCommit(() -> {
+            for (UUID u : here) {
+                online.send(u, key, a);
+            }
+        });
         for (UUID c : new HashSet<>(citizens.get())) {
             if (!here.contains(c)) {
                 store(c, key, a);

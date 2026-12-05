@@ -40,8 +40,10 @@ class OfficeServiceTest {
     OfficeService offices;
     Instant later;
 
+    Database db;
+
     @BeforeEach void setUp() {
-        Database db = TestDb.fresh();
+        db = TestDb.fresh();
         clock = new FakeClock();
         notifier = new RecordingNotifier();
         citizenship = new CitizenshipService(db, clock, Settings.defaults(), notifier);
@@ -63,6 +65,35 @@ class OfficeServiceTest {
         assertEquals("office.police-full", offices.appoint(L, P3, POLICE).key());
         assertEquals(List.of("set P1 POLICE true", "set P2 POLICE true"), sync.calls().subList(1, 3));
         assertEquals(List.of(P1, P2), offices.police());
+    }
+
+    @Test void groupsAreNotTouchedWhenTheTransactionRollsBack() {
+        citizens(L, P1, P2);
+        offices.installLeader(L, later);
+        assertTrue(offices.appoint(L, P2, JUDGE).ok());
+        List<String> before = List.copyOf(sync.calls());
+        assertThrows(IllegalStateException.class, () -> db.run(c -> {
+            assertTrue(offices.appoint(L, P1, POLICE).ok());
+            assertTrue(offices.dismiss(L, P2).ok());
+            offices.installLeader(P1, later);
+            offices.vacateLeader();
+            assertEquals(before, sync.calls(), "no group change before the commit");
+            throw new java.sql.SQLException("boom");
+        }));
+        assertEquals(before, sync.calls());
+        assertEquals(Optional.of(L), offices.leader());
+        assertEquals(List.of(), offices.police());
+    }
+
+    @Test void groupsChangeAfterTheCommit() {
+        citizens(L, P1);
+        offices.installLeader(L, later);
+        int before = sync.calls().size();
+        db.run(c -> {
+            assertTrue(offices.appoint(L, P1, POLICE).ok());
+            assertEquals(before, sync.calls().size());
+        });
+        assertEquals("set P1 POLICE true", sync.calls().get(before));
     }
 
     @Test void onePersonOneOffice() {

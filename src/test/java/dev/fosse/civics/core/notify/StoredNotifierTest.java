@@ -60,6 +60,43 @@ class StoredNotifierTest {
         assertEquals(0, notifier.unread(A).size());
     }
 
+    @Test void aRolledBackTransactionSendsAndStoresNothing() {
+        online.set(A);
+        citizens = List.of(A, B);
+        assertThrows(IllegalStateException.class, () -> db.run(c -> {
+            notifier.announce("law.enacted", "3");
+            notifier.tell(A, "x.y");
+            notifier.tell(B, "x.y");
+            throw new java.sql.SQLException("boom");
+        }));
+        assertEquals(List.of(), online.sentTo());
+        assertEquals(0, notifier.unread(A).size());
+        assertEquals(0, notifier.unread(B).size());
+    }
+
+    @Test void onlineMessagesAreSentOnlyAfterTheCommit() {
+        online.set(A);
+        citizens = List.of(A, B);
+        db.run(c -> {
+            notifier.tell(A, "x.y");
+            notifier.announce("law.enacted", "3");
+            assertEquals(List.of(), online.sentTo(), "nothing is sent while the transaction is open");
+            assertEquals(1, (int) dev.fosse.civics.storage.TestDb.count(c,
+                "SELECT COUNT(*) FROM inbox WHERE uuid = '" + B + "'"), "the inbox row is part of the transaction");
+        });
+        assertEquals(List.of(A, A), online.sentTo());
+        assertEquals(1, notifier.unread(B).size());
+    }
+
+    @Test void nestedTransactionsSendOnlyAfterTheOutermostCommit() {
+        online.set(A);
+        db.run(outer -> {
+            db.run(inner -> notifier.tell(A, "x.y"));
+            assertEquals(List.of(), online.sentTo());
+        });
+        assertEquals(List.of(A), online.sentTo());
+    }
+
     @Test void argsRoundTripIncludingEmptyListAndEmptyStrings() {
         notifier.tell(A, "a.b");
         notifier.tell(A, "a.c", "");
