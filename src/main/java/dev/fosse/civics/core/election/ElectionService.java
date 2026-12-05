@@ -389,7 +389,7 @@ public final class ElectionService {
     private Step nextStep(Connection c, Row r) throws SQLException {
         Step step = scheduled(c, r);
         if (r.phase() == TERM || r.phase() == RECALL_VOTE) {
-            Optional<Instant> absent = absentAt(r);
+            Optional<Instant> absent = absentAt(c, r);
             if (absent.isPresent() && !absent.get().isAfter(step.at())) {
                 step = new Step(StepKind.ABSENT, absent.get());
             }
@@ -410,19 +410,19 @@ public final class ElectionService {
     }
 
     /**
-     * When the Leader counts as absent: just after {@code lastSeen + leaderAbsent} ("older than"), but not
-     * before the current TERM or recall vote began. A Leader never seen has no data and is never absent.
+     * When the Leader counts as absent: just after {@code leaderAbsent} has passed ("older than") since they
+     * were last seen or took office, whichever is later. Taking office restarts the absence clock, so the
+     * instant always lies after the start of the term. A Leader never seen has no data and is never absent.
      */
-    private Optional<Instant> absentAt(Row r) {
+    private Optional<Instant> absentAt(Connection c, Row r) throws SQLException {
         Optional<UUID> leader = offices.leader();
         if (leader.isEmpty()) {
             return Optional.empty();
         }
-        return directory.lastSeen(leader.get()).map(seen -> {
-            Instant at = seen.plus(settings.leaderAbsent()).plusMillis(1);
-            Instant began = r.phase() == TERM && r.closedAt() != null ? r.closedAt() : r.openedAt();
-            return at.isBefore(began) ? began : at;
-        });
+        Row term = r.phase() == TERM ? r : store.latestTerm(c).orElse(r);
+        Instant tookOffice = term.closedAt() != null ? term.closedAt() : term.openedAt();
+        return directory.lastSeen(leader.get()).map(seen ->
+            (seen.isAfter(tookOffice) ? seen : tookOffice).plus(settings.leaderAbsent()).plusMillis(1));
     }
 
     private void endTerm(Connection c, Row term, Instant at) throws SQLException {

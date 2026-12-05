@@ -488,4 +488,33 @@ class MidTermTest {
         assertTrue(svc.startPetition(C).ok());                     // a fresh petition, not the old one
         assertEquals(List.of(C), svc.petition().signers());
     }
+
+    @Test void winnerAlreadyAbsentWhenTakingOfficeDoesNotJamTheCycle() {
+        Settings d = Settings.defaults();
+        settings = new Settings(d.leaderTitle(), d.maxPolice(), d.rejoinCooldown(), d.judgeInactive(), ofDays(1),
+            d.term(), d.nominations(), d.voting(), d.runoff(), d.turnoutExtension(), d.minTurnout(),
+            d.reopenAfterNoCandidates(), d.recallThreshold(), d.recallCooldown(), d.statementMax(), d.lawNotice(),
+            d.lawTitleMax(), d.lawTextMax(), d.inboxRetention(), d.displayZone(), d.cancelWord(), d.doneWord());
+        citizenship = new CitizenshipService(db, clock, settings, notifier);
+        offices = new OfficeService(db, clock, settings, citizenship, notifier, new NoGroupSync());
+        svc = new ElectionService(db, clock, settings, citizenship, offices, directory, notifier, new Random(42L));
+        citizens(A, B);
+        directory.seen(A, "A");                                     // last seen before the election
+        svc.openFirst(ADMIN);
+        svc.stand(A, "a");
+        run(settings.nominations());
+        svc.vote(A, "YES"); svc.vote(B, "YES");
+        run(settings.voting());                                     // A was last seen 5 days ago: > leaderAbsent
+        Instant tookOffice = clock.instant();
+        assertEquals(Optional.of(A), offices.leader());             // installed, no IllegalStateException
+        assertEquals(TERM, svc.view().phase());
+        run(ofDays(1));                                             // exactly leaderAbsent since taking office
+        assertEquals(Optional.of(A), offices.leader());
+        assertEquals(TERM, svc.view().phase());
+        run(ofSeconds(1));
+        assertEquals(Optional.empty(), offices.leader());
+        assertEquals(NOMINATIONS, svc.view().phase());
+        assertEquals(tookOffice.plus(ofDays(1)).plusMillis(1).plus(settings.nominations()), svc.view().deadline());
+        assertDoesNotThrow(() -> svc.stand(B, "b"));
+    }
 }
