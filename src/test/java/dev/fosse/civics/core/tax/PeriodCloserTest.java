@@ -376,6 +376,39 @@ class PeriodCloserTest {
         assertEquals(0, debts.owed(A));
     }
 
+    @Test void citizenWhoLeftAfterPeriodEndButBeforeCloseIsTaxed() {
+        setRates(10, 1000, 0, 0, 0);
+        fund(A, 110);
+        active(A, 60);
+        clock.advance(ofDays(7).plusHours(1)); // server down over the boundary
+        assertTrue(citizenship.leave(A).ok());
+        closer.processDue();
+        assertEquals(0, lastClosed());
+        assertEquals(90, bal(A));
+        assertEquals(20, bal(TREASURY));
+    }
+
+    @Test void throwingSalaryVetoRollsBackTheWholeClose() {
+        setRates(10, 0, 15, 0, 0);
+        fund(A, 110);
+        fund(L, 100);
+        fundTreasury(100);
+        active(A, 60);
+        active(L, 60);
+        closer.addSalaryVeto(u -> { throw new IllegalStateException("custody lookup failed"); });
+        clock.advance(ofDays(7));
+        assertThrows(RuntimeException.class, closer::processDue);
+        assertEquals(0, cnt("SELECT COUNT(*) FROM ledger WHERE type <> 'ADMIN_MINT'"));
+        assertEquals(-1, lastClosed());
+        assertEquals(110, bal(A));
+        assertEquals(100, bal(TREASURY));
+        assertEquals(0, cnt("SELECT COUNT(*) FROM debts") + cnt("SELECT COUNT(*) FROM skipped_salaries"));
+        fund(B, 1); // ledger period restored to the current period
+        assertEquals(1, cnt("SELECT period FROM ledger ORDER BY id DESC LIMIT 1"));
+        assertThrows(RuntimeException.class, closer::processDue); // stays blocked: fail loud
+        assertEquals(-1, lastClosed());
+    }
+
     @Test void eachPayerGetsOneInboxEntry() {
         setRates(10, 1000, 15, 0, 0);
         fund(A, 110);

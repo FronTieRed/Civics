@@ -15,6 +15,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -56,7 +57,11 @@ public final class PeriodCloser {
         this.notifier = notifier;
     }
 
-    /** Phase 3: a holder for whom any veto is true (in custody, say) gets no salary for the period. */
+    /**
+     * Phase 3: a holder for whom any veto is true (in custody, say) gets no salary for the period. A veto that throws
+     * rolls back the whole close of that period (taxes included) and fails loudly: the period stays open, and so do
+     * all later ones, until the veto stops throwing.
+     */
     public void addSalaryVeto(Predicate<UUID> veto) {
         salaryVetoes.add(veto);
     }
@@ -97,9 +102,12 @@ public final class PeriodCloser {
             ledger.setPeriod(period);
             TaxRates rates = tax.ratesFor(period);
             long threshold = settings.get().economy().activityThreshold().toSeconds();
-            for (UUID citizen : citizenship.eligible()) {
-                if (activity.seconds(citizen, period) >= threshold) {
-                    collect(citizen, period, rates);
+            Instant end = tax.periodEnd(period);
+            for (UUID player : activeIn(c, period)) {
+                // Citizens at the closing instant (E§6.3 step 1), even if they left between the end and now.
+                if (activity.seconds(player, period) >= threshold && citizenship.wasCitizenAt(player, end)
+                    && !citizenship.isAlt(player)) {
+                    collect(player, period, rates);
                 }
             }
             for (Map.Entry<UUID, Office> holder : salaryOrder()) {
@@ -172,6 +180,21 @@ public final class PeriodCloser {
     /** floor(amount * bp / 10000) without overflow. */
     private static long basisPoints(long amount, int bp) {
         return amount / 10_000 * bp + amount % 10_000 * bp / 10_000;
+    }
+
+    /** Every player with any activity recorded for the period (flushed before closing). */
+    private static List<UUID> activeIn(Connection c, long period) throws SQLException {
+        List<UUID> out = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(
+            "SELECT uuid FROM activity WHERE period = ? AND seconds > 0 ORDER BY uuid")) {
+            ps.setLong(1, period);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(UUID.fromString(rs.getString(1)));
+                }
+            }
+        }
+        return out;
     }
 
     private static Long lastClosed(Connection c) throws SQLException {
