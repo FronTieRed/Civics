@@ -10,6 +10,10 @@ import java.time.ZoneOffset;
 public final class FakeClock extends Clock {
     private Instant now = Instant.parse("2026-01-05T00:00:00Z");
 
+    public void set(String instant) {
+        now = Instant.parse(instant);
+    }
+
     public void advance(Duration d) {
         now = now.plus(d);
     }

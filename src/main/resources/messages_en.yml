@@ -344,3 +344,7 @@ screen:
     pause-confirm: 'Pause Civics? This is recorded publicly.'
     resume: 'Resume'
     resume-confirm: 'Resume Civics? This is recorded publicly.'
+tax:
+  change-announced: '<yellow>The Leader has changed the tax rates. They take effect at <0>.'
+  over-cap: '<red>The <0> may be at most <1>.'
+  negative: '<red>The <0> cannot be negative.'
