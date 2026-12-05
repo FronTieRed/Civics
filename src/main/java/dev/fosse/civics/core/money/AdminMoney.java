@@ -27,7 +27,7 @@ public final class AdminMoney {
         if (delta == 0) {
             return Outcome.fail("admin.bad-amount");
         }
-        if (Ledger.ESCROW.equals(account) || Ledger.WORLD.equals(account)) {
+        if (Ledger.isSystemAccount(account)) {
             return Outcome.fail("admin.account-refused");
         }
         UUID player = null;

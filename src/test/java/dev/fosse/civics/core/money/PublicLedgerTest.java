@@ -70,10 +70,10 @@ class PublicLedgerTest {
             .findFirst().orElseThrow();
         assertEquals("3 payers", w4.who());
         PublicLedger.Line w5 = lines.stream().filter(l -> l.amount() == 4).findFirst().orElseThrow();
-        assertEquals("1 payers", w5.who());
+        assertEquals("1 payer", w5.who());
         PublicLedger.Line dr = lines.stream().filter(l -> l.type().equals("DEBT_REPAY")).findFirst().orElseThrow();
         assertEquals(5, dr.amount());
-        assertEquals("1 payers", dr.who());
+        assertEquals("1 payer", dr.who());
         assertFalse(w4.adminOverride());
         for (PublicLedger.Line l : lines) {
             for (String n : List.of("Alice", "Bob", "Carol", A.toString(), B.toString(), C.toString())) {
@@ -96,12 +96,17 @@ class PublicLedgerTest {
         ledger.transfer(acct(A), Ledger.ESCROW, 2, BANK_FEE, A, "fee");
         ledger.transfer(Ledger.ESCROW, TREASURY, 2, BANK_FEE, A, "fee");
 
+        // A completed withdrawal by a third player.
+        ledger.mint(acct(C), 100, DEPOSIT, C, "d");
+        ledger.transfer(acct(C), Ledger.ESCROW, 6, BANK_FEE, C, "fee");
+        ledger.transfer(Ledger.ESCROW, TREASURY, 6, BANK_FEE, C, "fee");
+
         List<PublicLedger.Line> lines = pub.lines(50, 0);
         assertEquals(1, lines.size());
         assertEquals("BANK_FEE", lines.get(0).type());
-        assertEquals(5, lines.get(0).amount());
-        assertEquals("1 payers", lines.get(0).who());
-        assertEquals(5, pub.treasuryBalance());
+        assertEquals(11, lines.get(0).amount());
+        assertEquals("2 payers", lines.get(0).who());
+        assertEquals(11, pub.treasuryBalance());
     }
 
     @Test void flatTaxSalaryGrantArePerPerson() {
@@ -135,6 +140,18 @@ class PublicLedgerTest {
         for (int i = 1; i < lines.size(); i++) {
             assertFalse(lines.get(i).at().isAfter(lines.get(i - 1).at()));
         }
+    }
+
+    @Test void vaultMovementsNameThePlayer() {
+        ledger.mint(TREASURY, 100, ADMIN_MINT, L, "seed");
+        ledger.mint(acct(B), 50, DEPOSIT, B, "d");
+        tick();
+        ledger.transfer(TREASURY, acct(A), 9, VAULT_IN, A, "in");
+        tick();
+        ledger.transfer(acct(B), TREASURY, 7, VAULT_OUT, B, "out");
+        List<PublicLedger.Line> lines = pub.lines(50, 0);
+        assertTrue(lines.stream().anyMatch(l -> l.type().equals("VAULT_IN") && l.who().equals("Alice")));
+        assertTrue(lines.stream().anyMatch(l -> l.type().equals("VAULT_OUT") && l.who().equals("Bob")));
     }
 
     @Test void limitAndOffsetPage() {

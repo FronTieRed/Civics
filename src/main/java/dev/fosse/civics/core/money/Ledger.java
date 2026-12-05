@@ -43,6 +43,11 @@ public final class Ledger {
         this.period = period;
     }
 
+    /** True for ESCROW and WORLD, accounts no admin or player action may address directly. */
+    public static boolean isSystemAccount(String account) {
+        return ESCROW.equals(account) || WORLD.equals(account);
+    }
+
     /** 0 for an unknown account. */
     public long balance(String account) {
         return db.tx(c -> balanceIn(c, account));

@@ -39,7 +39,7 @@ public final class PublicLedger {
                 while (rs.next()) {
                     String type = rs.getString(2);
                     boolean receives = switch (type) {
-                        case "SALARY", "GRANT", "VAULT_OUT", "ADMIN_MINT", "COMPENSATION" -> true;
+                        case "SALARY", "GRANT", "VAULT_IN", "ADMIN_MINT", "COMPENSATION" -> true;
                         default -> false;
                     };
                     out.add(new Line(Instant.ofEpochMilli(rs.getLong(1)), type,
@@ -54,7 +54,7 @@ public final class PublicLedger {
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     out.add(new Line(Instant.ofEpochMilli(rs.getLong(1)), rs.getString(2),
-                        rs.getLong(4) + " payers", rs.getLong(3), "period " + rs.getLong(5), false));
+                        rs.getLong(4) + (rs.getLong(4) == 1 ? " payer" : " payers"), rs.getLong(3), "period " + rs.getLong(5), false));
                 }
             }
             try (PreparedStatement ps = c.prepareStatement("SELECT s.uuid, COALESCE((SELECT MAX(at) FROM ledger l"
