@@ -92,6 +92,31 @@ class ChatPromptTest {
         assertEquals(List.of(true), onMainThread);
     }
 
+    /** Another plugin un-cancelling the chat at a later priority must not broadcast a prompt answer. */
+    @Test void aLaterListenerCannotUncancelAPromptAnswer() {
+        server.getPluginManager().registerEvents(new Listener() {
+            @EventHandler(priority = EventPriority.HIGH)
+            public void uncancel(AsyncChatEvent e) {
+                e.setCancelled(false);
+            }
+        }, plugin);
+        ask(new TextField("Statement", "", 50, false));
+        say(player, "secret answer");
+        assertEquals(List.of("secret answer"), texts);
+        assertEquals(List.of(true), cancelled);
+        say(player, "just chatting");
+        assertEquals(List.of(true, false), cancelled, "ordinary chat is left alone");
+    }
+
+    @Test void dropAllForgetsEveryPrompt() {
+        PlayerMock other = server.addPlayer();
+        ask(new TextField("Statement", "", 50, false));
+        prompt.ask(other, new TextField("Statement", "", 50, false), t -> {}, () -> {});
+        prompt.dropAll();
+        assertFalse(prompt.isAsking(player.getUniqueId()));
+        assertFalse(prompt.isAsking(other.getUniqueId()));
+    }
+
     @Test void otherPlayersAreNotAffected() {
         PlayerMock other = server.addPlayer();
         ask(new TextField("Statement", "", 50, false));

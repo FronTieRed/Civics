@@ -45,6 +45,8 @@ public final class CivicsPlugin extends JavaPlugin {
     private Database db;
     private CitizenshipService citizenship;
     private Ticker ticker;
+    private ChestRenderer chest;
+    private ChatPrompt prompt;
 
     @Override
     public void onEnable() {
@@ -61,6 +63,7 @@ public final class CivicsPlugin extends JavaPlugin {
         config.load();
 
         db = Database.open(getDataFolder().toPath().resolve("civics.db"));
+        db.onAfterCommitError(e -> getLogger().log(Level.SEVERE, "Civics: a message or group update failed", e));
         Migrations.apply(db);
         Clock clock = Clock.systemUTC();
 
@@ -86,8 +89,8 @@ public final class CivicsPlugin extends JavaPlugin {
             () -> groupSync.reconcile(offices.holders())));
 
         UiText text = config.messages()::plain;
-        ChatPrompt prompt = new ChatPrompt(this, text, config::settings);
-        ChestRenderer chest = new ChestRenderer(this, text, prompt);
+        prompt = new ChatPrompt(this, text, config::settings);
+        chest = new ChestRenderer(this, text, prompt);
         Renderer form = null;
         if (FloodgateHook.present()) {
             form = FormRenderer.forServer(this, text);
@@ -122,6 +125,13 @@ public final class CivicsPlugin extends JavaPlugin {
     public void onDisable() {
         if (ticker != null) {
             ticker.stop();
+        }
+        // Our listeners are gone after this: an open menu would let players take its icons, a prompt would be broadcast.
+        if (chest != null) {
+            chest.closeAll();
+        }
+        if (prompt != null) {
+            prompt.dropAll();
         }
         if (db != null) {
             db.close();

@@ -283,6 +283,22 @@ public final class ChestRenderer implements Renderer, Listener {
         }
     }
 
+    /** Cancelled again last, in case a listener in between un-cancelled it: menu icons never move. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onClickGuard(InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof ChestHolder) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** See {@link #onClickGuard}. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDragGuard(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof ChestHolder) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
         if (event.getReason() != InventoryCloseEvent.Reason.PLAYER) {
@@ -291,6 +307,15 @@ public final class ChestRenderer implements Renderer, Listener {
         if (event.getView().getTopInventory().getHolder() instanceof ChestHolder holder
                 && !holder.spent() && holder.onPlayerClose() != null) {
             Bukkit.getScheduler().runTask(plugin, holder.onPlayerClose());
+        }
+    }
+
+    /** Closes every open Civics menu (plugin disable): with the listeners gone their icons could be taken. */
+    public void closeAll() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getOpenInventory().getTopInventory().getHolder() instanceof ChestHolder) {
+                player.closeInventory();
+            }
         }
     }
 

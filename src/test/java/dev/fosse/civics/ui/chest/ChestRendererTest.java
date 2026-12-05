@@ -138,6 +138,36 @@ class ChestRendererTest {
         assertTrue(drag.isCancelled());
     }
 
+    /** Another plugin un-cancelling the click or drag at a later priority must not free the icons. */
+    @Test void aLaterListenerCannotUncancelClicksOrDrags() {
+        server.getPluginManager().registerEvents(new org.bukkit.event.Listener() {
+            @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.HIGH)
+            public void click(InventoryClickEvent e) { e.setCancelled(false); }
+            @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.HIGH)
+            public void drag(InventoryDragEvent e) { e.setCancelled(false); }
+        }, plugin);
+        chest.show(player, new ListScreen("T", "body", List.of(btn("One", new ArrayList<>())), null));
+        assertTrue(click(player, 0, LEFT).isCancelled());
+        Map<Integer, ItemStack> slots = new HashMap<>();
+        slots.put(0, new ItemStack(Material.DIRT));
+        InventoryDragEvent drag = new InventoryDragEvent(player.getOpenInventory(), null,
+            new ItemStack(Material.DIRT), false, slots);
+        server.getPluginManager().callEvent(drag);
+        assertTrue(drag.isCancelled());
+    }
+
+    @Test void closeAllClosesOnlyCivicsMenus() {
+        PlayerMock other = server.addPlayer();
+        Inventory own = server.createInventory(null, 9);
+        other.openInventory(own);
+        chest.show(player, new ListScreen("T", "body", List.of(btn("One", new ArrayList<>())), null));
+        assertInstanceOf(ChestHolder.class, top().getHolder());
+        chest.closeAll();
+        Inventory now = top();
+        assertTrue(now == null || !(now.getHolder() instanceof ChestHolder));
+        assertSame(own, other.getOpenInventory().getTopInventory());
+    }
+
     @Test void disabledButtonExplainsInChat() {
         List<String> hit = new ArrayList<>();
         Button off = new Button("Vote", Material.PAPER, false, "Voting is closed", () -> hit.add("Vote"));

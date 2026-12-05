@@ -5,9 +5,12 @@ import dev.fosse.civics.ui.Field.TextField;
 import dev.fosse.civics.ui.UiText;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -31,6 +34,8 @@ public final class ChatPrompt implements Listener {
     private final UiText text;
     private final Supplier<Settings> settings;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
+    /** Chat events taken as a prompt answer, so the guard re-cancels them even if the answer was handled already. */
+    private final Set<AsyncChatEvent> taken = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     public ChatPrompt(Plugin plugin, UiText text, Supplier<Settings> settings) {
         this.plugin = plugin;
@@ -50,6 +55,11 @@ public final class ChatPrompt implements Listener {
         pending.remove(player);
     }
 
+    /** Forgets every prompt without running anything (plugin disable). */
+    public void dropAll() {
+        pending.clear();
+    }
+
     public boolean isAsking(UUID player) {
         return pending.containsKey(player);
     }
@@ -62,8 +72,17 @@ public final class ChatPrompt implements Listener {
             return;
         }
         event.setCancelled(true);
+        taken.add(event);
         String message = PlainTextComponentSerializer.plainText().serialize(event.originalMessage());
         Bukkit.getScheduler().runTask(plugin, () -> handle(player, p, message));
+    }
+
+    /** Cancelled again last, in case a listener in between un-cancelled it: an answer is never broadcast. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onChatGuard(AsyncChatEvent event) {
+        if (taken.remove(event) || pending.containsKey(event.getPlayer().getUniqueId())) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler
