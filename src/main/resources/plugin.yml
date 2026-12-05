@@ -1,0 +1,13 @@
+name: Civics
+version: '${version}'
+main: dev.fosse.civics.CivicsPlugin
+api-version: '26.3'
+depend: [LuckPerms]
+softdepend: [floodgate]
+permissions:
+  civics.use:
+    description: Use the Civics menus and commands
+    default: true
+  civics.admin:
+    description: Administer Civics
+    default: op

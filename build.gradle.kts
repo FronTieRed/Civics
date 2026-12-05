@@ -1,0 +1,49 @@
+plugins {
+    java
+    id("xyz.jpenilla.run-paper") version "3.1.0"
+}
+
+group = "dev.fosse"
+version = "0.1.0"
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://repo.opencollab.dev/main/")
+}
+
+dependencies {
+    compileOnly("io.papermc.paper:paper-api:26.3.build.273-stable")
+    compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
+    compileOnly("net.luckperms:api:5.5")
+
+    testImplementation("io.papermc.paper:paper-api:26.3.build.273-stable")
+    testImplementation("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
+    testImplementation("net.luckperms:api:5.5")
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.130.1")
+    testImplementation("org.xerial:sqlite-jdbc:3.49.1.0")
+    testImplementation(platform("org.junit:junit-bom:5.12.2"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.processResources {
+    inputs.property("version", project.version)
+    filesMatching("plugin.yml") {
+        expand("version" to project.version)
+    }
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+tasks.runServer {
+    minecraftVersion("26.3")
+}
