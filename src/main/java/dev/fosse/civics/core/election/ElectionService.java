@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 
@@ -96,7 +97,7 @@ public final class ElectionService {
 
     private final Database db;
     private final Clock clock;
-    private final Settings settings;
+    private final Supplier<Settings> settings;
     private final CitizenshipService citizenship;
     private final OfficeService offices;
     private final PlayerDirectory directory;
@@ -105,6 +106,12 @@ public final class ElectionService {
     private final ElectionStore store = new ElectionStore();
 
     public ElectionService(Database db, Clock clock, Settings settings, CitizenshipService citizenship,
+                           OfficeService offices, PlayerDirectory directory, Notifier notifier,
+                           RandomGenerator random) {
+        this(db, clock, () -> settings, citizenship, offices, directory, notifier, random);
+    }
+
+    public ElectionService(Database db, Clock clock, Supplier<Settings> settings, CitizenshipService citizenship,
                            OfficeService offices, PlayerDirectory directory, Notifier notifier,
                            RandomGenerator random) {
         this.db = db;
@@ -147,8 +154,8 @@ public final class ElectionService {
                 return Outcome.fail("election.is-alt");
             }
             String text = statement == null ? "" : statement.strip();
-            if (text.length() > settings.statementMax()) {
-                return Outcome.fail("election.statement-too-long", String.valueOf(settings.statementMax()));
+            if (text.length() > settings.get().statementMax()) {
+                return Outcome.fail("election.statement-too-long", String.valueOf(settings.get().statementMax()));
             }
             long id = cur.get().id();
             if (store.isStanding(c, id, player)) {
@@ -422,7 +429,7 @@ public final class ElectionService {
         Row term = r.phase() == TERM ? r : store.latestTerm(c).orElse(r);
         Instant tookOffice = term.closedAt() != null ? term.closedAt() : term.openedAt();
         return directory.lastSeen(leader.get()).map(seen ->
-            (seen.isAfter(tookOffice) ? seen : tookOffice).plus(settings.leaderAbsent()).plusMillis(1));
+            (seen.isAfter(tookOffice) ? seen : tookOffice).plus(settings.get().leaderAbsent()).plusMillis(1));
     }
 
     private void endTerm(Connection c, Row term, Instant at) throws SQLException {
@@ -433,7 +440,7 @@ public final class ElectionService {
     }
 
     private long openNominations(Connection c, Instant at) throws SQLException {
-        Instant deadline = at.plus(settings.nominations());
+        Instant deadline = at.plus(settings.get().nominations());
         long id = store.insert(c, KIND_LEADER, NOMINATIONS, at, deadline);
         // Roll fixed now. During catch-up nobody can have joined while the server was down, so the
         // current eligible list is the list at {@code at}.
@@ -449,7 +456,7 @@ public final class ElectionService {
             idle(c, r, at, OUTCOME_NO_CANDIDATES, Map.of());
             return;
         }
-        Instant deadline = at.plus(settings.voting());
+        Instant deadline = at.plus(settings.get().voting());
         store.update(c, r.id(), VOTING, r.round(), deadline);
         if (ballot.size() == 1) {
             notifier.announce("election.confirmation-open", String.valueOf(r.id()), ballot.get(0).toString(),
@@ -463,9 +470,9 @@ public final class ElectionService {
     private void closeVoting(Connection c, Row r) throws SQLException {
         Instant at = r.deadline();
         int votes = store.votesCast(c, r.id(), r.round());
-        int required = Math.min(settings.minTurnout(), store.rollSize(c, r.id()));
+        int required = Math.min(settings.get().minTurnout(), store.rollSize(c, r.id()));
         if (r.phase() == VOTING && votes < required) {
-            Instant deadline = at.plus(settings.turnoutExtension());
+            Instant deadline = at.plus(settings.get().turnoutExtension());
             store.extend(c, r.id(), VOTING_EXTENDED, deadline);
             notifier.announce("election.voting-extended", String.valueOf(r.id()), String.valueOf(votes),
                 String.valueOf(required), when(deadline));
@@ -491,7 +498,7 @@ public final class ElectionService {
         if (leaders.size() == 1) {
             elect(c, r, at, leaders.get(0), totals);
         } else if (r.phase() != RUNOFF) {
-            Instant deadline = at.plus(settings.runoff());
+            Instant deadline = at.plus(settings.get().runoff());
             store.update(c, r.id(), RUNOFF, r.round() + 1, deadline);
             notifier.record(RecordType.ELECTION, null, "election.result-runoff", String.valueOf(r.id()),
                 totalsText(totals));
@@ -507,7 +514,7 @@ public final class ElectionService {
 
     private void elect(Connection c, Row r, Instant at, UUID winner, Map<String, Integer> totals)
             throws SQLException {
-        Instant termEnds = at.plus(settings.term()); // G1: the term runs from taking office
+        Instant termEnds = at.plus(settings.get().term()); // G1: the term runs from taking office
         offices.installLeader(winner, termEnds);
         store.finish(c, r.id(), TERM, termEnds, at, winner.toString());
         notifier.record(RecordType.ELECTION, null, "election.result-elected", String.valueOf(r.id()),
@@ -517,7 +524,7 @@ public final class ElectionService {
 
     private void idle(Connection c, Row r, Instant at, String outcome, Map<String, Integer> totals)
             throws SQLException {
-        Instant reopen = at.plus(settings.reopenAfterNoCandidates());
+        Instant reopen = at.plus(settings.get().reopenAfterNoCandidates());
         store.finish(c, r.id(), IDLE_NO_CANDIDATES, reopen, at, outcome);
         String id = String.valueOf(r.id());
         switch (outcome) {
@@ -546,7 +553,7 @@ public final class ElectionService {
             return;
         }
         Instant now = clock.instant();
-        Instant deadline = now.plus(settings.voting());
+        Instant deadline = now.plus(settings.get().voting());
         long id = store.insert(c, KIND_RECALL, RECALL_VOTE, now, deadline);
         store.stand(c, id, leader, "");
         store.addRoll(c, id, eligibleExcept(leader)); // the Leader cannot vote on their own recall
@@ -560,9 +567,9 @@ public final class ElectionService {
         Instant at = r.deadline();
         String id = String.valueOf(r.id());
         int votes = store.votesCast(c, r.id(), r.round());
-        int required = Math.min(settings.minTurnout(), store.rollSize(c, r.id()));
+        int required = Math.min(settings.get().minTurnout(), store.rollSize(c, r.id()));
         if (!r.extended() && votes < required) {
-            Instant deadline = at.plus(settings.turnoutExtension());
+            Instant deadline = at.plus(settings.get().turnoutExtension());
             store.extend(c, r.id(), RECALL_VOTE, deadline);
             notifier.announce("election.recall-extended", id, String.valueOf(votes), String.valueOf(required),
                 when(deadline));
@@ -579,7 +586,7 @@ public final class ElectionService {
             vacate(c, at, leader, Vacancy.RECALLED);
         } else {
             store.closeDecided(c, r.id(), at, OUTCOME_NOT_RECALLED);
-            Instant cooldown = at.plus(settings.recallCooldown());
+            Instant cooldown = at.plus(settings.get().recallCooldown());
             store.setRecallCooldownUntil(c, cooldown);
             notifier.record(RecordType.ELECTION, null, "election.result-not-recalled", id, leader.toString(),
                 totalsText(totals));
@@ -598,7 +605,7 @@ public final class ElectionService {
 
     private int needed(UUID leader) {
         int others = eligibleExcept(leader).size();
-        return Math.max(1, (int) Math.ceil(settings.recallThreshold() * others - 1e-9));
+        return Math.max(1, (int) Math.ceil(settings.get().recallThreshold() * others - 1e-9));
     }
 
     private List<UUID> eligibleExcept(UUID leader) {
@@ -645,8 +652,8 @@ public final class ElectionService {
             }
             case ABSENT -> {
                 notifier.record(RecordType.ELECTION, null, "election.vacancy-absent", who,
-                    Durations.format(settings.leaderAbsent()));
-                notifier.announce("election.leader-absent", who, Durations.format(settings.leaderAbsent()));
+                    Durations.format(settings.get().leaderAbsent()));
+                notifier.announce("election.leader-absent", who, Durations.format(settings.get().leaderAbsent()));
             }
             case LEFT -> {
                 notifier.record(RecordType.ELECTION, null, "election.vacancy-left", who);
@@ -723,6 +730,6 @@ public final class ElectionService {
     }
 
     private String when(Instant t) {
-        return WHEN.withZone(settings.displayZone()).format(t);
+        return WHEN.withZone(settings.get().displayZone()).format(t);
     }
 }

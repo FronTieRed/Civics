@@ -212,4 +212,18 @@ class LawServiceTest {
         laws.repeal(L, 3);
         assertEquals(v, laws.version());
     }
+
+    @Test void settingsAreReadThroughTheSupplierOnEveryCall() {
+        Settings[] current = {Settings.defaults()};
+        LawService live = new LawService(db, clock, () -> current[0], offices, notifier);
+        elect(L);
+        String title = "x".repeat(41);
+        assertEquals("law.title-too-long", live.enact(L, title, "t", 0, 0).key());
+        Settings d = Settings.defaults();
+        current[0] = new Settings(d.leaderTitle(), d.maxPolice(), d.rejoinCooldown(), d.judgeInactive(),
+            d.leaderAbsent(), d.term(), d.nominations(), d.voting(), d.runoff(), d.turnoutExtension(),
+            d.minTurnout(), d.reopenAfterNoCandidates(), d.recallThreshold(), d.recallCooldown(), d.statementMax(),
+            d.lawNotice(), 60, d.lawTextMax(), d.inboxRetention(), d.displayZone(), d.cancelWord(), d.doneWord());
+        assertTrue(live.enact(L, title, "t", 0, 0).ok());
+    }
 }

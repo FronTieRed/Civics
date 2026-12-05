@@ -2,9 +2,12 @@ package dev.fosse.civics.hook.luckperms;
 
 import dev.fosse.civics.core.office.GroupSync;
 import dev.fosse.civics.core.office.Office;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.luckperms.api.LuckPerms;
@@ -23,23 +26,34 @@ import org.bukkit.configuration.ConfigurationSection;
 public final class LuckPermsGroupSync implements GroupSync {
     private final LuckPerms api;
     private final Logger log;
+    private final CompletableFuture<Void> ready;
 
     /** @param groups the config.yml {@code groups} section: leader|police|judge, each with prefix and weight. */
     public LuckPermsGroupSync(LuckPerms api, ConfigurationSection groups, Logger log) {
         this.api = api;
         this.log = log;
+        List<CompletableFuture<?>> pending = new ArrayList<>();
         for (Office office : Office.values()) {
             ConfigurationSection cfg = groups.getConfigurationSection(office.name().toLowerCase(Locale.ROOT));
             String prefix = cfg == null ? "" : cfg.getString("prefix", "");
             int weight = cfg == null ? 0 : cfg.getInt("weight", 0);
-            ensureGroup(office.groupName(), prefix, weight);
+            pending.add(ensureGroup(office.groupName(), prefix, weight));
         }
+        ready = CompletableFuture.allOf(pending.toArray(CompletableFuture[]::new));
     }
 
-    private void ensureGroup(String name, String prefix, int weight) {
-        api.getGroupManager().loadGroup(name).thenCompose(existing -> {
+    /**
+     * Completes (off the main thread) once each office group exists or its creation failed and was logged.
+     * {@link #reconcile} should run after this: a membership node for a group that is not created yet is lost.
+     */
+    public CompletableFuture<Void> ready() {
+        return ready;
+    }
+
+    private CompletableFuture<Void> ensureGroup(String name, String prefix, int weight) {
+        return api.getGroupManager().loadGroup(name).thenCompose(existing -> {
             if (existing.isPresent()) {
-                return java.util.concurrent.CompletableFuture.<Void>completedFuture(null);
+                return CompletableFuture.<Void>completedFuture(null);
             }
             return api.getGroupManager().createAndLoadGroup(name).thenCompose(group -> {
                 configure(group, prefix, weight);

@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /** Enacting and repealing laws. Only the sitting Leader changes the law book; vacancy freezes it. */
 public final class LawService {
@@ -25,11 +26,15 @@ public final class LawService {
 
     private final Database db;
     private final Clock clock;
-    private final Settings settings;
+    private final Supplier<Settings> settings;
     private final OfficeService offices;
     private final Notifier notifier;
 
     public LawService(Database db, Clock clock, Settings settings, OfficeService offices, Notifier notifier) {
+        this(db, clock, () -> settings, offices, notifier);
+    }
+
+    public LawService(Database db, Clock clock, Supplier<Settings> settings, OfficeService offices, Notifier notifier) {
         this.db = db;
         this.clock = clock;
         this.settings = settings;
@@ -48,17 +53,17 @@ public final class LawService {
             if (text == null || text.isBlank()) {
                 return Outcome.fail("law.text-blank");
             }
-            if (title.length() > settings.lawTitleMax()) {
-                return Outcome.fail("law.title-too-long", String.valueOf(settings.lawTitleMax()));
+            if (title.length() > settings.get().lawTitleMax()) {
+                return Outcome.fail("law.title-too-long", String.valueOf(settings.get().lawTitleMax()));
             }
-            if (text.length() > settings.lawTextMax()) {
-                return Outcome.fail("law.text-too-long", String.valueOf(settings.lawTextMax()));
+            if (text.length() > settings.get().lawTextMax()) {
+                return Outcome.fail("law.text-too-long", String.valueOf(settings.get().lawTextMax()));
             }
             if (maxFine < 0 || maxJailMinutes < 0) {
                 return Outcome.fail("law.bad-number");
             }
             Instant now = clock.instant();
-            Instant effective = now.plus(settings.lawNotice());
+            Instant effective = now.plus(settings.get().lawNotice());
             int number;
             try (PreparedStatement ps = c.prepareStatement(
                     "INSERT INTO laws(title, text, max_fine, max_jail_minutes, enacted_by, enacted_at, effective_at,"
@@ -77,7 +82,7 @@ public final class LawService {
                 }
             }
             String n = String.valueOf(number);
-            notifier.announce("law.enacted", n, title, String.valueOf(settings.lawNotice().toHours()));
+            notifier.announce("law.enacted", n, title, String.valueOf(settings.get().lawNotice().toHours()));
             notifier.record(RecordType.LAW, leader, "law.enacted", n, title);
             return Outcome.ok("law.enacted", n, title);
         });

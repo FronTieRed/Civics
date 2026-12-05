@@ -2,6 +2,7 @@ package dev.fosse.civics.platform;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -11,15 +12,20 @@ import org.bukkit.configuration.ConfigurationSection;
 
 /** Renders messages_en.yml entries. Placeholders {@code <0>}, {@code <1>}... are inserted as unparsed text. */
 public final class Messages {
-    private final ConfigurationSection section;
+    private final Supplier<? extends ConfigurationSection> section;
     private final MiniMessage mini = MiniMessage.miniMessage();
 
     public Messages(ConfigurationSection section) {
+        this(() -> section);
+    }
+
+    /** Reads the section through the supplier on every call, so a reload swaps the text behind this object. */
+    public Messages(Supplier<? extends ConfigurationSection> section) {
         this.section = section;
     }
 
     public Component component(String key, List<String> args) {
-        String template = section.getString(key);
+        String template = section.get().getString(key);
         if (template == null) {
             return Component.text("!" + key + "!");
         }

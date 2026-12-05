@@ -22,10 +22,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.function.Supplier;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.bukkit.entity.Player;
 
 /**
@@ -44,29 +41,13 @@ public record Ctx(Supplier<Settings> settings, Clock clock, CitizenshipService c
     /** Most pages a text screen gets (a written book holds 100). */
     static final int MAX_PAGES = LawBookPages.MAX_PAGES;
 
-    private static final Pattern UUID_TEXT = Pattern.compile(
-        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     // ---------------------------------------------------------------- text
 
     /** Every UUID inside each argument replaced by the player's latest name. */
     public List<String> names(List<String> args) {
-        List<String> out = new ArrayList<>(args.size());
-        for (String a : args) {
-            if (a == null) {
-                out.add("");
-                continue;
-            }
-            Matcher m = UUID_TEXT.matcher(a);
-            StringBuilder sb = new StringBuilder();
-            while (m.find()) {
-                m.appendReplacement(sb, Matcher.quoteReplacement(directory.name(UUID.fromString(m.group()))));
-            }
-            m.appendTail(sb);
-            out.add(sb.toString());
-        }
-        return out;
+        return directory.names(args);
     }
 
     /** Legacy text for a screen (titles, labels, bodies, pages), names resolved. */

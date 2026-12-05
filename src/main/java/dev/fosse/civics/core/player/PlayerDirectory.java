@@ -10,9 +10,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** UUID to last-known-name / last-seen lookups. Names are display only; identity is the UUID. */
 public final class PlayerDirectory {
+    private static final Pattern UUID_TEXT = Pattern.compile(
+        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
     private final Database db;
     private final Clock clock;
 
@@ -77,6 +82,29 @@ public final class PlayerDirectory {
             }
             return out;
         });
+    }
+
+    /**
+     * Every UUID inside each argument replaced by that player's latest name (spec 3.7: displays use the latest
+     * name). Services pass players as UUID strings; every text shown to a player goes through this. A null
+     * argument becomes "".
+     */
+    public List<String> names(List<String> args) {
+        List<String> out = new ArrayList<>(args.size());
+        for (String a : args) {
+            if (a == null) {
+                out.add("");
+                continue;
+            }
+            Matcher m = UUID_TEXT.matcher(a);
+            StringBuilder sb = new StringBuilder();
+            while (m.find()) {
+                m.appendReplacement(sb, Matcher.quoteReplacement(name(UUID.fromString(m.group()))));
+            }
+            m.appendTail(sb);
+            out.add(sb.toString());
+        }
+        return out;
     }
 
     public List<UUID> all() {

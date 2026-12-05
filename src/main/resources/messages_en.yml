@@ -2,6 +2,8 @@
 # Formatting uses MiniMessage tags. Each task adds the keys its code uses; MessagesTest checks that
 # every key passed to Outcome / tell / announce / record / plain / component exists here.
 
+join:
+  inbox-hint: '<yellow>You have <0> unread Civics message(s). Type <gold>/civics inbox</gold> to read them.'
 citizen:
   joined: '<green>You are now a citizen.'
   already: '<red>You are already a citizen.'
@@ -107,6 +109,7 @@ law:
   text-too-long: '<red>The text can be at most <0> characters.'
   bad-number: '<red>Fines and jail time cannot be negative.'
 lawbook:
+  title: 'Laws of the land'
   index: 'Laws of the land'
   pending: 'pending'
   continued: 'Continued in /civics laws'

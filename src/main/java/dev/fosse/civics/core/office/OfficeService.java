@@ -15,17 +15,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /** Leader, Police and Judge state. Powers are checked here, never against permission groups. */
 public final class OfficeService {
     private final Database db;
     private final Clock clock;
-    private final Settings settings;
+    private final Supplier<Settings> settings;
     private final CitizenshipService citizenship;
     private final Notifier notifier;
     private final GroupSync sync;
 
     public OfficeService(Database db, Clock clock, Settings settings, CitizenshipService citizenship,
+                         Notifier notifier, GroupSync sync) {
+        this(db, clock, () -> settings, citizenship, notifier, sync);
+    }
+
+    public OfficeService(Database db, Clock clock, Supplier<Settings> settings, CitizenshipService citizenship,
                          Notifier notifier, GroupSync sync) {
         this.db = db;
         this.clock = clock;
@@ -97,7 +103,7 @@ public final class OfficeService {
             if (officeOf(target).isPresent()) {
                 return Outcome.fail("office.already-holds", target.toString());
             }
-            if (office == Office.POLICE && police().size() >= settings.maxPolice()) {
+            if (office == Office.POLICE && police().size() >= settings.get().maxPolice()) {
                 return Outcome.fail("office.police-full");
             }
             if (office == Office.JUDGE && judge().isPresent()) {

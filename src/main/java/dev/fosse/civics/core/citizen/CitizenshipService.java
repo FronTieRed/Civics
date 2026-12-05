@@ -17,17 +17,22 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Join, leave and alt rules for citizens. */
 public final class CitizenshipService {
     private final Database db;
     private final Clock clock;
-    private final Settings settings;
+    private final Supplier<Settings> settings;
     private final Notifier notifier;
     private final List<LeaveBlocker> blockers = new CopyOnWriteArrayList<>();
     private final List<Consumer<UUID>> leaveListeners = new CopyOnWriteArrayList<>();
 
     public CitizenshipService(Database db, Clock clock, Settings settings, Notifier notifier) {
+        this(db, clock, () -> settings, notifier);
+    }
+
+    public CitizenshipService(Database db, Clock clock, Supplier<Settings> settings, Notifier notifier) {
         this.db = db;
         this.clock = clock;
         this.settings = settings;
@@ -56,7 +61,7 @@ public final class CitizenshipService {
                     if (rs.next()) {
                         long left = rs.getLong(1);
                         if (!rs.wasNull()) {
-                            long readyAt = left + settings.rejoinCooldown().toMillis();
+                            long readyAt = left + settings.get().rejoinCooldown().toMillis();
                             if (now < readyAt) {
                                 return Outcome.fail("citizen.cooldown",
                                     Durations.format(Duration.ofMillis(readyAt - now)));

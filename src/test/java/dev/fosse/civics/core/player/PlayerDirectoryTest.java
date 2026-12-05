@@ -62,4 +62,16 @@ class PlayerDirectoryTest {
         assertEquals(2, dir.all().size());
         assertEquals(true, dir.all().containsAll(List.of(A, B)));
     }
+
+    @Test void namesReplacesEveryUuidInsideEachArgument() {
+        dir.seen(A, "Steve");
+        dir.seen(B, "Alex");
+        assertEquals(List.of("Steve", "Steve: 2, Alex: 1", "plain", ""),
+            dir.names(java.util.Arrays.asList(A.toString(), A + ": 2, " + B + ": 1", "plain", null)));
+    }
+
+    @Test void namesUsesShortIdForUnknownUuid() {
+        UUID c = UUID.fromString("cccccccc-0000-0000-0000-000000000003");
+        assertEquals(List.of("by cccccccc"), dir.names(List.of("by " + c)));
+    }
 }
