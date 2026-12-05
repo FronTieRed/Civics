@@ -1,5 +1,6 @@
 site_name: Civics
 site_description: A player-run government for a small crossplay Paper server.
+site_url: https://frontiered.github.io/Civics/
 docs_dir: docs
 exclude_docs: |
   superpowers/
