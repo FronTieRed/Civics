@@ -23,6 +23,7 @@ class BukkitOnlineViewTest {
     PlayerDirectory directory;
     BukkitOnlineView view;
     PlayerMock alice;
+    org.bukkit.plugin.Plugin plugin;
 
     @BeforeEach void setUp() throws Exception {
         server = MockBukkit.mock();
@@ -30,7 +31,9 @@ class BukkitOnlineViewTest {
         directory = new PlayerDirectory(TestDb.fresh(), new FakeClock());
         YamlConfiguration y = new YamlConfiguration();
         y.loadFromString("said: '<green><0> said: <1>'");
-        view = new BukkitOnlineView(server, directory, new Messages(y));
+        plugin = MockBukkit.createMockPlugin();
+        view = new BukkitOnlineView(plugin, directory, new Messages(y));
+        server.getPluginManager().registerEvents(view, plugin);
     }
 
     @AfterEach void tearDown() {
@@ -57,5 +60,33 @@ class BukkitOnlineViewTest {
     @Test void sendingToSomeoneOfflineDoesNothing() {
         assertDoesNotThrow(() -> view.send(UUID.randomUUID(), "said", List.of("a", "b")));
         assertNull(alice.nextComponentMessage());
+    }
+
+    @Test void workerThreadSnapshotAndDeferredDelivery() throws Exception {
+        PlayerMock bob = server.addPlayer("Bob");
+        java.util.concurrent.atomic.AtomicReference<Set<UUID>> seen = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Throwable> err = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread t = new Thread(() -> {
+            try {
+                seen.set(view.online());
+                view.send(alice.getUniqueId(), "said", List.of("a", "b"));
+            } catch (Throwable e) {
+                err.set(e);
+            }
+        });
+        t.start();
+        t.join(5000);
+        assertNull(err.get());
+        assertEquals(Set.of(alice.getUniqueId(), bob.getUniqueId()), seen.get());
+        assertNull(alice.nextComponentMessage(), "must not be delivered from the worker thread");
+        server.getScheduler().performOneTick();
+        Component got = alice.nextComponentMessage();
+        assertNotNull(got);
+        assertEquals("a said: b", PlainTextComponentSerializer.plainText().serialize(got));
+        bob.disconnect();
+        Thread t2 = new Thread(() -> seen.set(view.online()));
+        t2.start();
+        t2.join(5000);
+        assertEquals(Set.of(alice.getUniqueId()), seen.get());
     }
 }

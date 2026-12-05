@@ -68,8 +68,9 @@ public final class CivicsPlugin extends JavaPlugin {
         Clock clock = Clock.systemUTC();
 
         PlayerDirectory directory = new PlayerDirectory(db, clock);
-        StoredNotifier notifier = new StoredNotifier(db, clock,
-            new BukkitOnlineView(getServer(), directory, config.messages()), () -> citizenship.citizens());
+        BukkitOnlineView onlineView = new BukkitOnlineView(this, directory, config.messages());
+        getServer().getPluginManager().registerEvents(onlineView, this);
+        StoredNotifier notifier = new StoredNotifier(db, clock, onlineView, () -> citizenship.citizens());
         citizenship = new CitizenshipService(db, clock, config::settings, notifier);
         LuckPerms luckPerms = LuckPermsProvider.get();
         LuckPermsGroupSync groupSync = new LuckPermsGroupSync(luckPerms, config.groups(), getLogger());

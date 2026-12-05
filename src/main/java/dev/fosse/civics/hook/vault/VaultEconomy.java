@@ -51,10 +51,12 @@ public final class VaultEconomy implements Economy {
     @Override public boolean hasMultiCurrencySupport() { return false; }
     @Override public int fractionalDigits(String pluginName) { return 0; }
 
+    /** "1 Credit", "12 Credits": trailing zeros are dropped (2.00 prints as 2); a fractional input prints as is. */
     @Override public String format(BigDecimal amount) {
         Settings.Economy e = settings.get().economy();
-        boolean one = amount.compareTo(BigDecimal.ONE) == 0;
-        return amount.toPlainString() + " " + (one ? e.currencySingular() : e.currencyPlural());
+        BigDecimal shown = amount.signum() == 0 ? BigDecimal.ZERO : amount.stripTrailingZeros();
+        boolean one = shown.compareTo(BigDecimal.ONE) == 0;
+        return shown.toPlainString() + " " + (one ? e.currencySingular() : e.currencyPlural());
     }
 
     @Override public String format(String pluginName, BigDecimal amount) { return format(amount); }

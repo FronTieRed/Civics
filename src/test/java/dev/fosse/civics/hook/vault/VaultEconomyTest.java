@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.milkbowl.vault.economy.Economy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 class VaultEconomyTest {
     static final UUID L = new UUID(0, 1), A = new UUID(0, 2), B = new UUID(0, 3), ADMIN = new UUID(0, 99);
@@ -189,6 +190,13 @@ class VaultEconomyTest {
         assertEquals("1 Credit", vault.format("X", bd(1)));
         assertEquals("12 Credits", vault.format("X", bd(12)));
         assertEquals("0 Credits", vault.format(bd(0)));
+        assertEquals("2 Credits", vault.format("X", new BigDecimal("2.00")));
+        assertEquals("100 Credits", vault.format(new BigDecimal("1E+2")));
+        assertEquals("1 Credit", vault.format(new BigDecimal("1.0")));
+        assertEquals("1.5 Credits", vault.format(new BigDecimal("1.5")));
+        assertEquals("1 Credit", legacy.format(1.0));
+        assertEquals("12 Credits", legacy.format(12.0));
+        assertEquals("5 Credits", legacy.format(5.0));
         assertEquals("Credit", vault.defaultCurrencyNameSingular("X"));
         assertEquals("Credits", legacy.currencyNamePlural());
     }
@@ -208,6 +216,7 @@ class VaultEconomyTest {
             legacy.createBank("b", "Alice").type);
     }
 
+    @Timeout(15)
     @Test void concurrentVaultCallsDuringPeriodCloseKeepInvariant() {
         db.run(c -> {
             try (var ps = c.prepareStatement("UPDATE tax_rates SET flat=1, wealth_bp=100, salary_leader=1"
@@ -221,15 +230,19 @@ class VaultEconomyTest {
         List<Thread> threads = new ArrayList<>();
         List<Throwable> errors = java.util.Collections.synchronizedList(new ArrayList<>());
         UUID[] who = {A, B, L, A};
+        java.util.concurrent.atomic.AtomicIntegerArray ok = new java.util.concurrent.atomic.AtomicIntegerArray(4);
         for (int t = 0; t < 4; t++) {
+            int slot = t;
             UUID me = who[t];
             Thread th = new Thread(() -> {
                 try {
                     for (int i = 0; i < 500; i++) {
                         if (i % 2 == 0) {
-                            vault.deposit("Stress", me, bd(2));
-                        } else {
-                            vault.withdraw("Stress", me, bd(1));
+                            if (vault.deposit("Stress", me, bd(2)).transactionSuccess()) {
+                                ok.incrementAndGet(slot);
+                            }
+                        } else if (vault.withdraw("Stress", me, bd(1)).transactionSuccess()) {
+                            ok.incrementAndGet(slot);
                         }
                     }
                 } catch (Throwable e) {
@@ -270,6 +283,9 @@ class VaultEconomyTest {
         }
         assertTrue(errors.isEmpty(), () -> "worker failures: " + errors);
         assertTrue(closes > 0);
+        for (int t = 0; t < 4; t++) {
+            assertTrue(ok.get(t) > 0, "thread " + t + " never completed a call");
+        }
         assertTrue(ledger.audit().ok());
         assertEquals(0, cnt("SELECT COUNT(*) FROM accounts WHERE balance < 0"));
     }
