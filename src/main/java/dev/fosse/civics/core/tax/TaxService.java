@@ -97,7 +97,8 @@ public final class TaxService {
             if (bad != null) {
                 return bad;
             }
-            long effective = firstPeriodStartingAtOrAfter(clock.instant().plus(e.rateNotice()));
+            long effective = Math.max(firstPeriodStartingAtOrAfter(clock.instant().plus(e.rateNotice())),
+                currentPeriod() + 1);
             try (PreparedStatement del = c.prepareStatement("DELETE FROM tax_rates WHERE effective_period > ?")) {
                 del.setLong(1, currentPeriod());
                 del.executeUpdate();
@@ -120,6 +121,38 @@ public final class TaxService {
             notifier.announce("tax.change-announced", at);
             return Outcome.ok("tax.change-announced", at);
         });
+    }
+
+    /**
+     * Announces, once per field, every stored in-force or pending rate that exceeds the current Charter caps
+     * (those rates are clamped when read). Called when the economy is enabled and after a configuration reload.
+     */
+    public void announceClamps() {
+        Settings.Economy e = settings.get().economy();
+        long current = currentPeriod();
+        TaxRates inForce = db.tx(c -> storedRates(c, "effective_period <= ? ORDER BY effective_period DESC", current));
+        TaxRates ahead = db.tx(c -> storedRates(c, "effective_period > ? ORDER BY effective_period DESC", current));
+        announceIfOver("flat", Math.max(inForce.flat(), ahead.flat()), e.maxFlatTax());
+        announceIfOver("wealth", Math.max(inForce.wealthBp(), ahead.wealthBp()), e.maxWealthBp());
+        announceIfOver("fee", Math.max(inForce.feeBp(), ahead.feeBp()), e.maxBankFeeBp());
+        announceIfOver("salary-leader", Math.max(inForce.salaryLeader(), ahead.salaryLeader()), e.maxSalary());
+        announceIfOver("salary-judge", Math.max(inForce.salaryJudge(), ahead.salaryJudge()), e.maxSalary());
+        announceIfOver("salary-police", Math.max(inForce.salaryPolice(), ahead.salaryPolice()), e.maxSalary());
+    }
+
+    private void announceIfOver(String field, long stored, long cap) {
+        if (stored > cap) {
+            notifier.announce("tax.clamped", field, Long.toString(cap));
+        }
+    }
+
+    private static TaxRates storedRates(java.sql.Connection c, String clause, long current) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT * FROM tax_rates WHERE " + clause + " LIMIT 1")) {
+            ps.setLong(1, current);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? read(rs) : new TaxRates(0, 0, 0, 0, 0, 0);
+            }
+        }
     }
 
     /** Moves every period boundary later by the time Civics was paused. Cumulative. */

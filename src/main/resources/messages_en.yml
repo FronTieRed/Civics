@@ -348,3 +348,4 @@ tax:
   change-announced: '<yellow>The Leader has changed the tax rates. They take effect at <0>.'
   over-cap: '<red>The <0> may be at most <1>.'
   negative: '<red>The <0> cannot be negative.'
+  clamped: '<yellow>The stored <0> exceeds the Charter cap and is limited to <1>.'

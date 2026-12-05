@@ -78,13 +78,33 @@ class TaxServiceTest {
     }
 
     @Test void secondChangeReplacesPending() {
-        clock.set("2026-01-07T00:00:00Z");
+        clock.set("2026-01-10T23:00:00Z");
         assertTrue(tax.set(L, rates(5)).ok());
+        assertEquals(1, tax.pending().get().effectivePeriod());
+        clock.set("2026-01-11T01:00:00Z");
         assertTrue(tax.set(L, rates(7)).ok());
         assertEquals(7, tax.pending().get().rates().flat());
+        assertEquals(2, tax.pending().get().effectivePeriod());
         int pendingRows = db.tx(c -> TestDb.count(c, "SELECT COUNT(*) FROM tax_rates WHERE effective_period > 0"));
         assertEquals(1, pendingRows);
-        assertEquals(0, tax.ratesFor(0).flat());
+        assertEquals(0, tax.ratesFor(1).flat());
+    }
+
+    @Test void changeExactly24hBeforeBoundaryAppliesThatBoundary() {
+        clock.set("2026-01-11T00:00:00Z");
+        assertTrue(tax.set(L, rates(5)).ok());
+        assertEquals(1, tax.pending().get().effectivePeriod());
+    }
+
+    @Test void zeroNoticeAtExactPeriodStartNeverOverwritesInForceRow() {
+        Settings d = Settings.defaults();
+        Settings.Economy e = d.economy();
+        settings.set(withEconomy(d, economy(e, Duration.ZERO, 20, 500, 1000, 50)));
+        clock.set("2026-01-12T00:00:00Z");
+        assertEquals(1, tax.currentPeriod());
+        assertTrue(tax.set(L, rates(5)).ok());
+        assertEquals(2, tax.pending().get().effectivePeriod());
+        assertEquals(0, tax.ratesFor(1).flat());
     }
 
     @Test void inForceRatesAreNeverTouchedBySet() {
@@ -127,15 +147,33 @@ class TaxServiceTest {
 
     @Test void loweredCharterCapClampsStoredRate() {
         clock.set("2026-01-07T00:00:00Z");
-        assertTrue(tax.set(L, rates(20)).ok());
+        assertTrue(tax.set(L, new TaxRates(20, 500, 1000, 50, 40, 30)).ok());
         Settings d = Settings.defaults();
-        Settings.Economy e = d.economy();
-        settings.set(withEconomy(d, new Settings.Economy(e.currencySingular(), e.currencyPlural(), e.rate(),
-            e.bankReach(), e.taxPeriod(), e.taxAnchor(), e.rateNotice(), e.activityThreshold(), e.afkSource(),
-            e.idleAfter(), e.activityFlush(), 10, e.maxWealthBp(), e.maxBankFeeBp(), e.maxSalary(),
-            e.leaderSelfGrant())));
-        assertEquals(10, tax.ratesFor(1).flat());
-        assertEquals(10, tax.pending().get().rates().flat());
+        settings.set(withEconomy(d, economy(d.economy(), d.economy().rateNotice(), 10, 100, 200, 5)));
+        TaxRates r = tax.ratesFor(1);
+        assertEquals(new TaxRates(10, 100, 200, 5, 5, 5), r);
+        assertEquals(r, tax.pending().get().rates());
+    }
+
+    @Test void announceClampsReportsEachOverCapFieldOnce() {
+        clock.set("2026-01-07T00:00:00Z");
+        assertTrue(tax.set(L, rates(20)).ok());
+        notifier.announcements.clear();
+        tax.announceClamps();
+        assertTrue(notifier.announcements.isEmpty());
+        Settings d = Settings.defaults();
+        settings.set(withEconomy(d, economy(d.economy(), d.economy().rateNotice(), 10, 500, 1000, 50)));
+        tax.announceClamps();
+        assertEquals(1, notifier.announcements.size());
+        assertEquals("tax.clamped", notifier.announcements.get(0).key());
+        assertEquals(List.of("flat", "10"), notifier.announcements.get(0).args());
+    }
+
+    @Test void negativeValueIsRefusedWithField() {
+        Outcome o = tax.set(L, new TaxRates(0, 0, -1, 0, 0, 0));
+        assertFalse(o.ok());
+        assertEquals("tax.negative", o.key());
+        assertEquals(List.of("fee"), o.args());
     }
 
     @Test void pauseShiftMovesBoundaries() {
@@ -163,6 +201,13 @@ class TaxServiceTest {
         assertEquals(1, r.salary(Office.LEADER));
         assertEquals(2, r.salary(Office.JUDGE));
         assertEquals(3, r.salary(Office.POLICE));
+    }
+
+    private static Settings.Economy economy(Settings.Economy e, Duration notice, long flat, int wealth, int fee,
+                                            long salary) {
+        return new Settings.Economy(e.currencySingular(), e.currencyPlural(), e.rate(), e.bankReach(),
+            e.taxPeriod(), e.taxAnchor(), notice, e.activityThreshold(), e.afkSource(), e.idleAfter(),
+            e.activityFlush(), flat, wealth, fee, salary, e.leaderSelfGrant());
     }
 
     private static Settings withEconomy(Settings s, Settings.Economy e) {
