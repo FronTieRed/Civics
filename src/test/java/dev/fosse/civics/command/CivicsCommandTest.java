@@ -463,6 +463,29 @@ class CivicsCommandTest {
         assertTrue(chat(alice).stream().anyMatch(m -> m.contains("Bob") && m.contains("no appointed office")));
     }
 
+    /** Regression: players are named in text, never shown as a UUID. */
+    @Test void dismissRefusalAndStatusShowNamesNotUuids() throws Exception {
+        java.util.regex.Pattern uuid = java.util.regex.Pattern.compile(
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+        citizens(ME, B, C, D);
+        makeLeader(ME);
+        assertTrue(offices.appoint(ME, C, Office.JUDGE).ok());
+        assertTrue(offices.appoint(ME, D, Office.POLICE).ok());
+        chat(alice);
+        dispatch(alice, "civics gov dismiss Bob");
+        String refusal = String.join("\n", chat(alice));
+        assertTrue(refusal.contains("Bob"), refusal);
+        assertFalse(uuid.matcher(refusal).find(), refusal);
+
+        dispatch(alice, "civics status");
+        String status = String.join("\n", chat(alice));
+        assertTrue(status.contains("Alice"), status);
+        assertFalse(uuid.matcher(status).find(), status);
+        for (UUID id : List.of(ME, B, C, D)) {
+            assertFalse(status.contains(id.toString()), status);
+        }
+    }
+
     @Test void selectorThatIsNotExactlyOnePlayerIsRefused() throws Exception {
         citizens(ME, B);
         makeLeader(ME);
