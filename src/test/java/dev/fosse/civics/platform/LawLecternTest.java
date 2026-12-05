@@ -26,9 +26,17 @@ import java.util.UUID;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import io.papermc.paper.event.player.PlayerInsertLecternBookEvent;
+import org.bukkit.ExplosionResult;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Item;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.block.Lectern;
 import org.bukkit.event.player.PlayerTakeLecternBookEvent;
 import org.bukkit.inventory.ItemStack;
@@ -80,7 +88,7 @@ class LawLecternTest {
             @Override public void flush() {}
             @Override public void close() {}
         });
-        lectern = new LawLectern(server, laws, locations, clock, text, log);
+        lectern = new LawLectern(plugin, laws, locations, clock, text, log);
         server.getPluginManager().registerEvents(lectern, plugin);
 
         assertTrue(citizenship.join(LEADER).ok());
@@ -114,7 +122,7 @@ class LawLecternTest {
 
     static List<String> pages(ItemStack book) {
         BookMeta meta = (BookMeta) book.getItemMeta();
-        return meta.pages().stream().map(PlainTextComponentSerializer.plainText()::serialize).toList();
+        return meta.getPages();
     }
 
     List<String> expectedPages() {
@@ -139,7 +147,7 @@ class LawLecternTest {
 
         lectern.refresh();
         lectern.refresh();
-        assertSame(first, book(b));
+        assertEquals(first, book(b)); // MockBukkit hands out copies; writes() == 1 shows nothing was rewritten
         assertEquals(1, lectern.writes());
 
         assertTrue(laws.enact(LEADER, "No stealing", "Do not steal.", 0, 0).ok());
@@ -244,6 +252,156 @@ class LawLecternTest {
             (org.bukkit.inventory.LecternInventory) otherState.getInventory(), otherState);
         server.getPluginManager().callEvent(free);
         assertFalse(free.isCancelled());
+    }
+
+    // ---------------------------------------------------------------- the book never leaves a lectern
+
+    /** A filled law lectern at 10 64 10. */
+    Block filled() {
+        Block b = lecternAt(10, 64, 10);
+        setLectern(b);
+        lectern.refresh();
+        assertTrue(lectern.isLawBook(book(b)));
+        return b;
+    }
+
+    static boolean empty(Block b) {
+        ItemStack item = book(b);
+        return item == null || item.getType() == Material.AIR;
+    }
+
+    @Test void breakingTheLawLecternLeavesNoBookToDrop() {
+        Block b = filled();
+        BlockBreakEvent e = new BlockBreakEvent(b, server.addPlayer());
+        server.getPluginManager().callEvent(e);
+        assertFalse(e.isCancelled(), "breaking stays allowed, so admins can move it");
+        assertTrue(empty(b));
+    }
+
+    @Test void aBrokenAndReplacedLecternIsNoBookFarm() {
+        Block b = filled();
+        for (int i = 0; i < 3; i++) {
+            server.getPluginManager().callEvent(new BlockBreakEvent(b, server.addPlayer()));
+            assertTrue(empty(b), "round " + i);
+            b.setType(Material.AIR);
+            b.setType(Material.LECTERN);
+            lectern.refresh();
+            assertTrue(lectern.isLawBook(book(b)));
+        }
+    }
+
+    @Test void explosionsEmptyTheLawLectern() {
+        Block b = filled();
+        EntityExplodeEvent creeper = new EntityExplodeEvent(server.addPlayer(), b.getLocation(),
+            new ArrayList<>(List.of(b)), 1f, ExplosionResult.DESTROY);
+        server.getPluginManager().callEvent(creeper);
+        assertTrue(empty(b));
+
+        lectern.refresh();
+        assertFalse(empty(b));
+        Block bed = loadedBlock(12, 64, 10);
+        BlockExplodeEvent blast = new BlockExplodeEvent(bed, bed.getState(), new ArrayList<>(List.of(b)), 1f,
+            ExplosionResult.DESTROY);
+        server.getPluginManager().callEvent(blast);
+        assertTrue(empty(b));
+    }
+
+    @Test void burningEmptiesTheLawLectern() {
+        Block b = filled();
+        server.getPluginManager().callEvent(new BlockBurnEvent(b, null));
+        assertTrue(empty(b));
+    }
+
+    @Test void aCancelledBreakKeepsTheBook() {
+        Block b = filled();
+        BlockBreakEvent e = new BlockBreakEvent(b, server.addPlayer());
+        e.setCancelled(true);
+        server.getPluginManager().callEvent(e);
+        assertFalse(empty(b));
+    }
+
+    @Test void otherLecternsKeepTheirBooks() {
+        filled();
+        Block other = lecternAt(30, 64, 30);
+        ItemStack own = new ItemStack(Material.WRITTEN_BOOK);
+        ((Lectern) other.getState()).getInventory().setItem(0, own);
+        server.getPluginManager().callEvent(new BlockBreakEvent(other, server.addPlayer()));
+        assertEquals(own, book(other));
+    }
+
+    @Test void lawBooksAreFilteredFromBlockDropsAndNeverSpawn() {
+        Block b = filled();
+        ItemStack copy = book(b).clone();
+        Item lawItem = world.dropItem(b.getLocation(), copy);
+        Item other = world.dropItem(b.getLocation(), new ItemStack(Material.LECTERN));
+        BlockDropItemEvent drops = new BlockDropItemEvent(b, b.getState(), server.addPlayer(),
+            new ArrayList<>(List.of(lawItem, other)));
+        server.getPluginManager().callEvent(drops);
+        assertEquals(List.of(other), drops.getItems());
+
+        ItemSpawnEvent spawnLaw = new ItemSpawnEvent(lawItem);
+        server.getPluginManager().callEvent(spawnLaw);
+        assertTrue(spawnLaw.isCancelled());
+        ItemSpawnEvent spawnOther = new ItemSpawnEvent(other);
+        server.getPluginManager().callEvent(spawnOther);
+        assertFalse(spawnOther.isCancelled());
+    }
+
+    @Test void aPlayersOwnBookCannotBePutOnTheLawLectern() {
+        Block b = lecternAt(10, 64, 10);
+        setLectern(b);
+        PlayerInsertLecternBookEvent insert = new PlayerInsertLecternBookEvent(server.addPlayer(), b,
+            new ItemStack(Material.WRITABLE_BOOK));
+        server.getPluginManager().callEvent(insert);
+        assertTrue(insert.isCancelled());
+        Block other = lecternAt(30, 64, 30);
+        PlayerInsertLecternBookEvent free = new PlayerInsertLecternBookEvent(server.addPlayer(), other,
+            new ItemStack(Material.WRITABLE_BOOK));
+        server.getPluginManager().callEvent(free);
+        assertFalse(free.isCancelled());
+    }
+
+    @Test void movingTheLawLecternEmptiesTheOldOne() {
+        Block one = filled();
+        Block two = lecternAt(20, 64, 20);
+        setLectern(two);
+        lectern.refresh();
+        assertTrue(empty(one));
+        assertTrue(lectern.isLawBook(book(two)));
+    }
+
+    @Test void anOldLecternInAnUnloadedChunkIsEmptiedOnceReachable() {
+        Block one = lecternAt(200, 64, 200);
+        setLectern(one);
+        lectern.refresh();
+        world.unloadChunk(200 >> 4, 200 >> 4);
+        Block two = lecternAt(10, 64, 10);
+        setLectern(two);
+        lectern.refresh();
+        assertTrue(lectern.isLawBook(book(one)), "unreachable for now");
+        world.loadChunk(200 >> 4, 200 >> 4);
+        lectern.refresh();
+        assertTrue(empty(one));
+    }
+
+    /**
+     * The lectern was moved while its chunk was unloaded and the server restarted since, so nothing remembers the
+     * old position. On chunk load the lecterns in the chunk are checked (MockBukkit's ChunkMock has no
+     * getTileEntities, so the check after that call is tested directly).
+     */
+    @Test void aStrayCopyIsEmptiedWhenItsChunkLoads() {
+        Block one = filled();
+        Block two = lecternAt(20, 64, 20);
+        Block players = lecternAt(30, 64, 30);
+        ItemStack own = new ItemStack(Material.WRITTEN_BOOK);
+        ((Lectern) players.getState()).getInventory().setItem(0, own);
+        LawLectern afterRestart = new LawLectern(plugin, laws, locations, clock, text, Logger.getAnonymousLogger());
+        setLectern(two);
+        afterRestart.refresh();
+        afterRestart.emptyStrayCopies(List.of(one, two, players));
+        assertTrue(empty(one));
+        assertTrue(afterRestart.isLawBook(book(two)), "the current law lectern keeps its book");
+        assertEquals(own, book(players), "a player's own book is left alone");
     }
 
     @Test void rewriteDecision() {

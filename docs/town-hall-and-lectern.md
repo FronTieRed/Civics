@@ -23,14 +23,23 @@ The law lectern holds a written book, "Laws of the land":
 - page 1 lists every law that is pending or in force;
 - each law then starts on its own page.
 
-Civics checks the book every second and rewrites it when:
+Civics checks the lectern every second and rewrites the book when:
 
 - a law is enacted or repealed;
 - a pending law comes into force;
 - the lectern is moved;
-- the book is missing.
+- the lectern stands empty (for example after it was broken and placed again).
 
-Anyone can read the book. Nobody can take it.
+Anyone can read the book.
+
+**The book never leaves a lectern.** Every copy Civics writes is marked, and:
+
+- nobody can take it;
+- players cannot put their own book on the law lectern;
+- breaking, blowing up or burning a lectern takes the book off first, so only the lectern itself drops;
+- a marked book is removed from block drops, and is never allowed to appear as an item in the world, whatever the path.
+
+Breaking and replacing the lectern therefore gives a fresh book on the lectern, and no extra book anywhere else.
 
 **Set it:**
 
@@ -39,15 +48,17 @@ Anyone can read the book. Nobody can take it.
    If the block you look at is not a lectern, the answer is "Look at a lectern first."
 3. Within a second the book appears on the lectern.
 
+**Moving it:** set the law lectern again at the new spot. The old lectern is emptied:
+
+- at once, if its chunk is loaded;
+- otherwise as soon as its chunk loads again, also after a restart.
+
 **If the lectern is broken or replaced:**
 
 - Civics logs one warning in the console, naming the position. It does not repeat the warning every second.
-- It skips the lectern until a lectern stands there again; then it writes the book.
+- It skips the spot until a lectern stands there again; then it writes the book.
 - To use another spot, set the lectern again.
 - A lectern in an unloaded chunk is skipped quietly and filled when the chunk loads.
-
-!!! note
-    Breaking the law lectern drops its copy of the book, like any lectern. The copy is harmless (the menu and `/civics laws` show the same text), but protect the Town Hall build if you want only one copy around.
 
 The same law book is in the menu (**Law book**) and in the commands `/civics laws` and `/civics law <number>`:
 

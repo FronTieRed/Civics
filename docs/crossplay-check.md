@@ -26,6 +26,7 @@ Leave a box empty until you have seen the row work on that client.
 | Vote and confirm (a single candidate gives a Yes/No ballot) | [ ] | [ ] | [ ] | |
 | Read a law in the menu (Java: book; Bedrock: form with Back) | [ ] | [ ] | [ ] | |
 | Read the lectern book | [ ] | [ ] | [ ] | |
+| Break the law lectern in survival: only the lectern drops, no book; placing it back gives a fresh book on it | [ ] | [ ] | [ ] | |
 | Enact a law with long text (Java: several chat lines, then `done`; Bedrock: one input field) | [ ] | [ ] | [ ] | |
 | Inbox at login: the hint line appears, and `/civics inbox` shows the messages | [ ] | [ ] | [ ] | |
 | Every command by typing, including a `.`-prefixed (Bedrock) player name, for example `/civics gov appoint police .Name` | [ ] | [ ] | [ ] | |

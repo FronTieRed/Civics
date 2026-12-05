@@ -97,7 +97,7 @@ public final class CivicsPlugin extends JavaPlugin {
         Ctx ctx = new Ctx(config::settings, clock, citizenship, offices, elections, laws, pause, locations,
             directory, notifier, config.messages(), menus, config::load);
 
-        LawLectern lectern = new LawLectern(getServer(), laws, locations, clock, text, getLogger());
+        LawLectern lectern = new LawLectern(this, laws, locations, clock, text, getLogger());
         getServer().getPluginManager().registerEvents(new Listeners(ctx), this);
         getServer().getPluginManager().registerEvents(lectern, this);
         CivicsCommand.register(this, ctx);
