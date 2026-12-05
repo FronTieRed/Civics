@@ -1,6 +1,7 @@
 package dev.fosse.civics.platform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,7 +11,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import dev.fosse.civics.core.Settings.AfkMode;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -63,6 +66,94 @@ class SettingsLoaderTest {
     assertEquals(ZoneId.of("UTC"), s.displayZone());
     assertEquals("cancel", s.cancelWord());
     assertEquals("done", s.doneWord());
+  }
+
+  @Test void economyDefaultsMatchSpec() {
+    Settings s = SettingsLoader.load(new YamlConfiguration(), new YamlConfiguration());
+    assertTrue(s.economyEnabled());
+    var e = s.economy();
+    assertEquals(10, e.rate()); assertEquals(5, e.bankReach()); assertEquals(Duration.ofDays(7), e.taxPeriod());
+    assertEquals(Instant.parse("2026-01-05T00:00:00Z"), e.taxAnchor());
+    assertEquals(Duration.ofHours(24), e.rateNotice());
+    assertEquals(Duration.ofMinutes(60), e.activityThreshold());
+    assertEquals(20, e.maxFlatTax()); assertEquals(500, e.maxWealthBp()); assertEquals(1000, e.maxBankFeeBp());
+    assertEquals(50, e.maxSalary()); assertFalse(e.leaderSelfGrant());
+    assertEquals("Credit", e.currencySingular()); assertEquals("Credits", e.currencyPlural());
+    assertEquals(AfkMode.AUTO, e.afkSource()); assertEquals(Duration.ofMinutes(5), e.idleAfter());
+    assertEquals(Duration.ofSeconds(30), e.activityFlush());
+  }
+
+  @Test void economyOverridesAreRead() {
+    Settings s = load("""
+        modules:
+          economy: false
+        currency-singular: Coin
+        currency-plural: Coins
+        rate: 4
+        bank-reach: 8
+        tax-period: 14d
+        tax-anchor: 2026-02-02T12:00:00Z
+        rate-notice: 12h
+        activity-threshold: 30m
+        afk-source: internal
+        idle-after: 2m
+        activity-flush: 10s
+        """, """
+        max-flat-tax: 7
+        max-wealth-tax: 2.5
+        max-bank-fee: 15
+        max-salary: 9
+        leader-self-grant: true
+        """);
+    var e = s.economy();
+    assertFalse(s.economyEnabled());
+    assertEquals("Coin", e.currencySingular()); assertEquals("Coins", e.currencyPlural());
+    assertEquals(4, e.rate()); assertEquals(8, e.bankReach()); assertEquals(Duration.ofDays(14), e.taxPeriod());
+    assertEquals(Instant.parse("2026-02-02T12:00:00Z"), e.taxAnchor());
+    assertEquals(Duration.ofHours(12), e.rateNotice()); assertEquals(Duration.ofMinutes(30), e.activityThreshold());
+    assertEquals(AfkMode.INTERNAL, e.afkSource()); assertEquals(Duration.ofMinutes(2), e.idleAfter());
+    assertEquals(Duration.ofSeconds(10), e.activityFlush());
+    assertEquals(7, e.maxFlatTax()); assertEquals(250, e.maxWealthBp()); assertEquals(1500, e.maxBankFeeBp());
+    assertEquals(9, e.maxSalary()); assertTrue(e.leaderSelfGrant());
+  }
+
+  @Test void economyCharterKeysComeFromCharterOnly() {
+    assertEquals(Settings.defaults(), load("max-flat-tax: 1\nmax-salary: 1\nleader-self-grant: true", ""));
+    assertEquals(Settings.defaults(), load("", "rate: 3\nbank-reach: 1\ncurrency-plural: X"));
+  }
+
+  @Test void afkSourceParsesCaseInsensitivelyAndRejectsUnknown() {
+    assertEquals(AfkMode.PURPUR, load("afk-source: Purpur", "").economy().afkSource());
+    var ex = assertThrows(IllegalArgumentException.class, () -> load("afk-source: essentials", ""));
+    assertTrue(ex.getMessage().contains("afk-source"));
+  }
+
+  @Test void percentagesParseToBasisPoints() {
+    assertEquals(250, load("", "max-wealth-tax: 2.5").economy().maxWealthBp());
+    assertEquals(1, load("", "max-bank-fee: 0.01").economy().maxBankFeeBp());
+    assertEquals(10000, load("", "max-wealth-tax: 100").economy().maxWealthBp());
+    var a = assertThrows(IllegalArgumentException.class, () -> load("", "max-wealth-tax: 2.555"));
+    assertTrue(a.getMessage().contains("max-wealth-tax"));
+    var b = assertThrows(IllegalArgumentException.class, () -> load("", "max-bank-fee: 100.5"));
+    assertTrue(b.getMessage().contains("max-bank-fee"));
+    var c = assertThrows(IllegalArgumentException.class, () -> load("", "max-bank-fee: -1"));
+    assertTrue(c.getMessage().contains("max-bank-fee"));
+  }
+
+  @Test void badEconomyValuesNameTheKey() {
+    for (String bad : java.util.List.of("rate: 0", "rate: x", "bank-reach: 0", "tax-period: 0d",
+        "activity-threshold: 0m", "idle-after: 0m", "activity-flush: 0s", "tax-anchor: monday",
+        "currency-plural: ''")) {
+      String key = bad.substring(0, bad.indexOf(':'));
+      var ex = assertThrows(IllegalArgumentException.class, () -> load(bad, ""), bad);
+      assertTrue(ex.getMessage().contains("'" + key + "'"), ex.getMessage());
+    }
+    for (String bad : java.util.List.of("max-flat-tax: -1", "max-salary: -1", "max-flat-tax: x",
+        "leader-self-grant: maybe")) {
+      String key = bad.substring(0, bad.indexOf(':'));
+      var ex = assertThrows(IllegalArgumentException.class, () -> load("", bad), bad);
+      assertTrue(ex.getMessage().contains("'" + key + "'"), ex.getMessage());
+    }
   }
 
   @Test void shippedFilesEqualDefaults() throws Exception {

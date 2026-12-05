@@ -449,7 +449,7 @@ class ElectionCycleTest {
             s.leaderAbsent(), s.term(), s.nominations(), s.voting(), s.runoff(), s.turnoutExtension(),
             s.minTurnout(), Duration.ZERO, s.recallThreshold(), s.recallCooldown(), s.statementMax(),
             s.lawNotice(), s.lawTitleMax(), s.lawTextMax(), s.inboxRetention(), s.displayZone(), s.cancelWord(),
-            s.doneWord());
+            s.doneWord(), s.economyEnabled(), s.economy());
         ElectionService broken = new ElectionService(db, clock, zeroReopen, citizenship, offices, directory,
             notifier, rng);
         broken.openFirst(ADMIN);

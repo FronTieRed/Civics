@@ -27,3 +27,18 @@ groups:
   judge:
     prefix: "&5[Judge] "
     weight: 90
+
+# Economy. Set modules.economy to false to switch the whole economy off.
+modules:
+  economy: true
+currency-singular: Credit
+currency-plural: Credits
+rate: 10                      # units per diamond; locked after the first deposit
+bank-reach: 5                 # blocks from a bank block that still count as "at the bank"
+tax-period: 7d
+tax-anchor: 2026-01-05T00:00:00Z   # a Monday 00:00 UTC; periods are counted from here
+rate-notice: 24h              # notice before a tax or salary change takes effect
+activity-threshold: 60m       # active time a citizen needs per period to be taxed
+afk-source: auto              # auto (Purpur when available), purpur or internal
+idle-after: 5m                # internal AFK detection: idle time before a player counts as away
+activity-flush: 30s           # how often accumulated activity is written to the database

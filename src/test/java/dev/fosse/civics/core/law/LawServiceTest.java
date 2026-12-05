@@ -223,7 +223,7 @@ class LawServiceTest {
         current[0] = new Settings(d.leaderTitle(), d.maxPolice(), d.rejoinCooldown(), d.judgeInactive(),
             d.leaderAbsent(), d.term(), d.nominations(), d.voting(), d.runoff(), d.turnoutExtension(),
             d.minTurnout(), d.reopenAfterNoCandidates(), d.recallThreshold(), d.recallCooldown(), d.statementMax(),
-            d.lawNotice(), 60, d.lawTextMax(), d.inboxRetention(), d.displayZone(), d.cancelWord(), d.doneWord());
+            d.lawNotice(), 60, d.lawTextMax(), d.inboxRetention(), d.displayZone(), d.cancelWord(), d.doneWord(), d.economyEnabled(), d.economy());
         assertTrue(live.enact(L, title, "t", 0, 0).ok());
     }
 }

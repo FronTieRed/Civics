@@ -1,9 +1,13 @@
 package dev.fosse.civics.platform;
 
 import dev.fosse.civics.core.Settings;
+import dev.fosse.civics.core.Settings.AfkMode;
+import dev.fosse.civics.core.Settings.Economy;
 import dev.fosse.civics.core.time.Durations;
 import java.time.DateTimeException;
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -35,7 +39,97 @@ public final class SettingsLoader {
         duration(config, "inbox-retention", d.inboxRetention()),
         zone(config, "display-zone", d.displayZone()),
         text(config, "cancel-word", d.cancelWord()),
-        text(config, "done-word", d.doneWord()));
+        text(config, "done-word", d.doneWord()),
+        bool(config, "modules.economy", d.economyEnabled()),
+        economy(config, charter, d.economy()));
+  }
+
+  private static Economy economy(ConfigurationSection config, ConfigurationSection charter, Economy d) {
+    return new Economy(
+        text(config, "currency-singular", d.currencySingular()),
+        text(config, "currency-plural", d.currencyPlural()),
+        wholeNumber(config, "rate", d.rate(), 1),
+        integer(config, "bank-reach", d.bankReach(), 1),
+        positive(config, "tax-period", d.taxPeriod()),
+        instant(config, "tax-anchor", d.taxAnchor()),
+        duration(config, "rate-notice", d.rateNotice()),
+        positive(config, "activity-threshold", d.activityThreshold()),
+        afkMode(config, "afk-source", d.afkSource()),
+        positive(config, "idle-after", d.idleAfter()),
+        positive(config, "activity-flush", d.activityFlush()),
+        wholeNumber(charter, "max-flat-tax", d.maxFlatTax(), 0),
+        basisPoints(charter, "max-wealth-tax", d.maxWealthBp()),
+        basisPoints(charter, "max-bank-fee", d.maxBankFeeBp()),
+        wholeNumber(charter, "max-salary", d.maxSalary(), 0),
+        bool(charter, "leader-self-grant", d.leaderSelfGrant()));
+  }
+
+  private static boolean bool(ConfigurationSection s, String key, boolean fallback) {
+    Object v = s.get(key);
+    if (v == null) return fallback;
+    if (v instanceof Boolean b) return b;
+    String t = v.toString().trim();
+    if (t.equalsIgnoreCase("true")) return true;
+    if (t.equalsIgnoreCase("false")) return false;
+    throw bad(key, "must be true or false but was '" + v + "'", null);
+  }
+
+  private static long wholeNumber(ConfigurationSection s, String key, long fallback, long min) {
+    Object v = s.get(key);
+    if (v == null) return fallback;
+    long n;
+    if (v instanceof Integer || v instanceof Long) {
+      n = ((Number) v).longValue();
+    } else {
+      try {
+        n = Long.parseLong(v.toString().trim());
+      } catch (NumberFormatException e) {
+        throw bad(key, "not a whole number: '" + v + "'", e);
+      }
+    }
+    if (n < min) throw bad(key, "must be at least " + min + " but was " + n, null);
+    return n;
+  }
+
+  /** A percentage with at most two decimals, 0 to 100, as basis points: "2.5" gives 250. */
+  private static int basisPoints(ConfigurationSection s, String key, int fallback) {
+    Object v = s.get(key);
+    if (v == null) return fallback;
+    BigDecimal pct;
+    try {
+      pct = new BigDecimal(v.toString().trim());
+    } catch (NumberFormatException e) {
+      throw bad(key, "not a number: '" + v + "'", e);
+    }
+    if (pct.signum() < 0 || pct.compareTo(BigDecimal.valueOf(100)) > 0) {
+      throw bad(key, "must be between 0 and 100 but was " + v, null);
+    }
+    BigDecimal bp = pct.movePointRight(2);
+    if (bp.stripTrailingZeros().scale() > 0) {
+      throw bad(key, "at most two decimals allowed but was " + v, null);
+    }
+    return bp.intValueExact();
+  }
+
+  private static Instant instant(ConfigurationSection s, String key, Instant fallback) {
+    Object v = s.get(key);
+    if (v == null) return fallback;
+    if (v instanceof java.util.Date date) return date.toInstant(); // YAML reads bare timestamps as dates
+    try {
+      return Instant.parse(v.toString().trim());
+    } catch (DateTimeException e) {
+      throw bad(key, "not a UTC timestamp like 2026-01-05T00:00:00Z: '" + v + "'", e);
+    }
+  }
+
+  private static AfkMode afkMode(ConfigurationSection s, String key, AfkMode fallback) {
+    Object v = s.get(key);
+    if (v == null) return fallback;
+    try {
+      return AfkMode.valueOf(v.toString().trim().toUpperCase(java.util.Locale.ROOT));
+    } catch (IllegalArgumentException e) {
+      throw bad(key, "must be auto, purpur or internal but was '" + v + "'", e);
+    }
   }
 
   private static String text(ConfigurationSection s, String key, String fallback) {

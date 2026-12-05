@@ -5,3 +5,9 @@ nominations: 48h
 voting: 72h
 runoff: 24h
 turnout-extension: 24h
+# Economy limits (owner only). Percentages have at most two decimals, e.g. 2.5 means 2.50%.
+max-flat-tax: 20              # per period
+max-wealth-tax: 5             # percent
+max-bank-fee: 10              # percent
+max-salary: 50                # per office per period
+leader-self-grant: false      # may the leader pay themselves a salary

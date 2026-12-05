@@ -7,7 +7,7 @@ import java.sql.Statement;
 public final class Migrations {
     private Migrations() {}
 
-    private static final String[] V1 = {
+    static final String[] V1 = {
         "CREATE TABLE players(uuid TEXT PRIMARY KEY, last_name TEXT, first_seen INTEGER, last_seen INTEGER)",
         "CREATE TABLE citizens(uuid TEXT PRIMARY KEY, since INTEGER, alt INTEGER DEFAULT 0)",
         "CREATE TABLE citizen_history(uuid TEXT, joined_at INTEGER, left_at INTEGER)",
@@ -36,6 +36,29 @@ public final class Migrations {
         "CREATE TABLE locations(name TEXT PRIMARY KEY, world TEXT, x INTEGER, y INTEGER, z INTEGER)",
     };
 
+    private static final String[] V2 = {
+        "CREATE TABLE accounts(id TEXT PRIMARY KEY, balance INTEGER NOT NULL CHECK(balance >= 0))",
+        "INSERT INTO accounts(id, balance) VALUES('TREASURY', 0)",
+        "INSERT INTO accounts(id, balance) VALUES('ESCROW', 0)",
+        "CREATE TABLE ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, tx TEXT, at INTEGER, from_id TEXT, to_id TEXT,"
+            + " amount INTEGER CHECK(amount > 0), type TEXT, actor TEXT, reason TEXT, period INTEGER)",
+        "CREATE TABLE debts(id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, origin TEXT, origin_ref TEXT,"
+            + " remaining INTEGER CHECK(remaining >= 0), created_at INTEGER)",
+        "CREATE TABLE economy_meta(id INTEGER PRIMARY KEY CHECK(id = 1), rate INTEGER,"
+            + " anchor_shift_ms INTEGER DEFAULT 0, last_closed_period INTEGER)",
+        "INSERT INTO economy_meta(id, rate, anchor_shift_ms, last_closed_period) VALUES(1, NULL, 0, NULL)",
+        "CREATE TABLE tax_rates(effective_period INTEGER PRIMARY KEY, flat INTEGER, wealth_bp INTEGER,"
+            + " fee_bp INTEGER, salary_leader INTEGER, salary_judge INTEGER, salary_police INTEGER,"
+            + " set_by TEXT, set_at INTEGER)",
+        "INSERT INTO tax_rates VALUES(0, 0, 0, 0, 0, 0, 0, NULL, 0)",
+        "CREATE TABLE activity(uuid TEXT, period INTEGER, seconds INTEGER, PRIMARY KEY(uuid, period))",
+        "CREATE TABLE bank_blocks(world TEXT, x INTEGER, y INTEGER, z INTEGER, PRIMARY KEY(world, x, y, z))",
+        // state: PENDING | DONE | VOID | DISPUTED
+        "CREATE TABLE journal(id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, kind TEXT, diamonds INTEGER,"
+            + " units INTEGER, fee INTEGER, before_count INTEGER, state TEXT, at INTEGER)",
+        "CREATE TABLE skipped_salaries(period INTEGER, uuid TEXT, office TEXT, amount INTEGER)",
+    };
+
     public static void apply(Database db) {
         db.run(c -> {
             try (Statement s = c.createStatement()) {
@@ -52,6 +75,14 @@ public final class Migrations {
                         s.execute(sql);
                     }
                     s.execute("INSERT INTO schema_version(version) VALUES(1)");
+                }
+            }
+            if (current < 2) {
+                try (Statement s = c.createStatement()) {
+                    for (String sql : V2) {
+                        s.execute(sql);
+                    }
+                    s.execute("INSERT INTO schema_version(version) VALUES(2)");
                 }
             }
         });

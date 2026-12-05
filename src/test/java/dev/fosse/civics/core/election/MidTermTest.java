@@ -494,7 +494,7 @@ class MidTermTest {
         settings = new Settings(d.leaderTitle(), d.maxPolice(), d.rejoinCooldown(), d.judgeInactive(), ofDays(1),
             d.term(), d.nominations(), d.voting(), d.runoff(), d.turnoutExtension(), d.minTurnout(),
             d.reopenAfterNoCandidates(), d.recallThreshold(), d.recallCooldown(), d.statementMax(), d.lawNotice(),
-            d.lawTitleMax(), d.lawTextMax(), d.inboxRetention(), d.displayZone(), d.cancelWord(), d.doneWord());
+            d.lawTitleMax(), d.lawTextMax(), d.inboxRetention(), d.displayZone(), d.cancelWord(), d.doneWord(), d.economyEnabled(), d.economy());
         citizenship = new CitizenshipService(db, clock, settings, notifier);
         offices = new OfficeService(db, clock, settings, citizenship, notifier, new NoGroupSync());
         svc = new ElectionService(db, clock, settings, citizenship, offices, directory, notifier, new Random(42L));

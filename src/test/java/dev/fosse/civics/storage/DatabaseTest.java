@@ -16,8 +16,54 @@ class DatabaseTest {
         Database db = Database.inMemory();
         Migrations.apply(db);
         Migrations.apply(db);
-        assertEquals(1, (int) db.tx(c -> count(c, "SELECT COUNT(*) FROM schema_version")));
+        assertEquals(2, (int) db.tx(c -> count(c, "SELECT COUNT(*) FROM schema_version")));
         assertEquals(1, (int) db.tx(c -> count(c, "SELECT COUNT(*) FROM government"))); // row id=1 seeded
+    }
+
+    @Test void v2AddsMoneyTablesAndSeeds() {
+        Database db = TestDb.fresh();
+        assertEquals(2, (int) db.tx(c -> count(c, "SELECT MAX(version) FROM schema_version")));
+        assertEquals(2, (int) db.tx(c -> count(c, "SELECT COUNT(*) FROM accounts")));
+        assertEquals(1, (int) db.tx(c -> count(c, "SELECT COUNT(*) FROM economy_meta WHERE id=1 AND rate IS NULL"
+            + " AND anchor_shift_ms=0 AND last_closed_period IS NULL")));
+        assertEquals(1, (int) db.tx(c -> count(c, "SELECT COUNT(*) FROM tax_rates WHERE effective_period=0"
+            + " AND flat=0 AND wealth_bp=0 AND fee_bp=0 AND salary_leader=0 AND salary_judge=0"
+            + " AND salary_police=0 AND set_by IS NULL AND set_at=0")));
+        for (String t : new String[] {"ledger", "debts", "activity", "bank_blocks", "journal", "skipped_salaries"}) {
+            assertEquals(0, (int) db.tx(c -> count(c, "SELECT COUNT(*) FROM " + t)), t);
+        }
+    }
+
+    @Test void negativeBalanceIsRejectedByTheDatabaseItself() {
+        Database db = TestDb.fresh();
+        assertThrows(IllegalStateException.class,
+            () -> db.run(c -> exec(c, "UPDATE accounts SET balance = -1 WHERE id='TREASURY'")));
+    }
+
+    @Test void v1DatabaseUpgradesInPlaceKeepingData(@TempDir Path dir) {
+        Path file = dir.resolve("civics.db");
+        Database old = Database.open(file);
+        try {
+            old.run(c -> {
+                exec(c, "CREATE TABLE schema_version(version INTEGER)");
+                for (String sql : Migrations.V1) {
+                    exec(c, sql);
+                }
+                exec(c, "INSERT INTO schema_version(version) VALUES(1)");
+                exec(c, "INSERT INTO citizens(uuid, since) VALUES('kept', 5)");
+            });
+        } finally {
+            old.close();
+        }
+        Database db = Database.open(file);
+        Migrations.apply(db);
+        try {
+            assertEquals(1, (int) db.tx(c -> count(c, "SELECT COUNT(*) FROM citizens WHERE uuid='kept'")));
+            assertEquals(2, (int) db.tx(c -> count(c, "SELECT MAX(version) FROM schema_version")));
+            assertEquals(2, (int) db.tx(c -> count(c, "SELECT COUNT(*) FROM accounts")));
+        } finally {
+            db.close();
+        }
     }
 
     @Test void failedTransactionRollsBack() {
