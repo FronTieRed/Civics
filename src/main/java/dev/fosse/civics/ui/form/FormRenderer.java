@@ -1,6 +1,7 @@
 package dev.fosse.civics.ui.form;
 
 import dev.fosse.civics.hook.floodgate.FloodgateHook;
+import dev.fosse.civics.ui.AmountParser;
 import dev.fosse.civics.ui.Button;
 import dev.fosse.civics.ui.Field;
 import dev.fosse.civics.ui.Field.ChoiceField;
@@ -16,6 +17,7 @@ import dev.fosse.civics.ui.Screen.TextScreen;
 import dev.fosse.civics.ui.UiText;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -29,9 +31,10 @@ import org.geysermc.cumulus.form.SimpleForm;
 import org.geysermc.cumulus.response.CustomFormResponse;
 
 /**
- * Bedrock renderer: list → SimpleForm, confirm → ModalForm, input → one CustomForm, text → SimpleForm with a
- * Back button. Forms are built by {@link #build} without a server and sent through an injected sender; every
- * response handler hops to the main thread through the injected {@code sync}.
+ * Bedrock renderer: list → SimpleForm, confirm → ModalForm, input → one CustomForm (a large number range as a
+ * validated text input, E§9), text → SimpleForm with a Back button. Forms are built by {@link #build} without a
+ * server and sent through an injected sender; every response handler hops to the main thread through the injected
+ * {@code sync}.
  *
  * <p>Uses Cumulus types, which only exist when Floodgate is installed: construct this class only then.
  */
@@ -131,8 +134,13 @@ public final class FormRenderer implements Renderer {
             Object old = previous != null ? previous.get(i) : null;
             switch (fields.get(i)) {
                 case TextField f -> form.input(f.label(), orEmpty(f.placeholder()), old != null ? (String) old : "");
-                case NumberField f -> form.slider(f.label(), f.min(), f.max(), f.step(),
-                    old != null ? (Integer) old : f.initial());
+                case NumberField f -> {
+                    if (AmountParser.typed(f)) {
+                        form.input(f.label(), amountHint(f), old != null ? (String) old : String.valueOf(f.initial()));
+                    } else {
+                        form.slider(f.label(), f.min(), f.max(), f.step(), old != null ? (Integer) old : f.initial());
+                    }
+                }
                 case ChoiceField f -> form.dropdown(f.label(), f.options(), old != null ? (Integer) old : f.initial());
                 case ToggleField f -> form.toggle(f.label(), old != null ? (Boolean) old : f.initial());
             }
@@ -140,16 +148,27 @@ public final class FormRenderer implements Renderer {
         int offset = error != null ? 1 : 0;
         form.validResultHandler(response -> sync.accept(() -> {
             List<Object> values = read(response, fields, offset);
+            List<Object> answers = new ArrayList<>(values);
             for (int i = 0; i < fields.size(); i++) {
+                String line = null;
                 if (fields.get(i) instanceof TextField f && f.maxLength() > 0
                         && ((String) values.get(i)).length() > f.maxLength()) {
-                    String line = text.plain("menu.form-too-long",
+                    line = text.plain("menu.form-too-long",
                         List.of(UiText.strip(f.label()), String.valueOf(f.maxLength())));
-                    sender.accept(viewer, input(viewer, s, values, line));
+                } else if (fields.get(i) instanceof NumberField f && AmountParser.typed(f)) {
+                    Integer amount = typedAmount(f, (String) values.get(i));
+                    if (amount == null) {
+                        line = text.plain("menu.amount-invalid", List.of(UiText.strip(f.label()),
+                            String.valueOf(f.min()), String.valueOf(f.max())));
+                    }
+                    answers.set(i, amount);
+                }
+                if (line != null) {
+                    sender.accept(viewer, input(viewer, s, values, line)); // re-asked, with what was typed kept
                     return;
                 }
             }
-            s.onSubmit().accept(List.copyOf(values));
+            s.onSubmit().accept(List.copyOf(answers));
         }));
         form.closedResultHandler(() -> sync.accept(() -> {
             if (s.onCancel() != null) {
@@ -165,12 +184,29 @@ public final class FormRenderer implements Renderer {
             int at = i + offset;
             switch (fields.get(i)) {
                 case TextField f -> values.add(orEmpty(response.asInput(at)));
-                case NumberField f -> values.add(f.clamp(Math.round(response.asSlider(at))));
+                case NumberField f -> values.add(AmountParser.typed(f) ? orEmpty(response.asInput(at))
+                    : f.clamp(Math.round(response.asSlider(at))));
                 case ChoiceField f -> values.add(response.asDropdown(at));
                 case ToggleField f -> values.add(response.asToggle(at));
             }
         }
         return values;
+    }
+
+    /** The input's placeholder: the range, and the all word when the field offers "everything". */
+    private String amountHint(NumberField f) {
+        List<String> args = List.of(String.valueOf(f.min()), String.valueOf(f.max()),
+            UiText.strip(text.plain("menu.all")));
+        return UiText.strip(text.plain(f.all() ? "menu.amount-hint-all" : "menu.amount-hint", args));
+    }
+
+    /** A typed amount: a clean whole number in range, or the all word for an "everything" field; else null. */
+    private Integer typedAmount(NumberField f, String typed) {
+        if (f.all() && typed.strip().equalsIgnoreCase(UiText.strip(text.plain("menu.all")))) {
+            return f.max();
+        }
+        OptionalLong parsed = AmountParser.parse(typed, f.min(), f.max());
+        return parsed.isPresent() ? (int) parsed.getAsLong() : null;
     }
 
     private Form text(TextScreen s) {

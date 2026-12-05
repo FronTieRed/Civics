@@ -7,6 +7,17 @@ import dev.fosse.civics.core.Settings;
 import dev.fosse.civics.core.admin.Locations;
 import dev.fosse.civics.core.admin.Locations.BlockPos;
 import dev.fosse.civics.core.admin.PauseService;
+import dev.fosse.civics.core.bank.BankService;
+import dev.fosse.civics.core.bank.FakeInventory;
+import dev.fosse.civics.core.money.AdminMoney;
+import dev.fosse.civics.core.money.DebtService;
+import dev.fosse.civics.core.money.Ledger;
+import dev.fosse.civics.core.money.MoneyType;
+import dev.fosse.civics.core.money.PaymentService;
+import dev.fosse.civics.core.money.PublicLedger;
+import dev.fosse.civics.core.tax.TaxRates;
+import dev.fosse.civics.core.tax.TaxService;
+import dev.fosse.civics.core.treasury.GrantService;
 import dev.fosse.civics.core.citizen.CitizenshipService;
 import dev.fosse.civics.core.election.ElectionPhase;
 import dev.fosse.civics.core.election.ElectionService;
@@ -128,7 +139,7 @@ class ScreensTest {
             history.add(screen);
         }, null, u -> false);
         ctx = new Ctx(() -> settings, clock, citizenship, offices, elections, laws, pause, locations, directory,
-            notifier, new Messages(yaml), menus, () -> {});
+            notifier, new Messages(yaml), menus, () -> {}, null);
         directory.seen(ME, "Alice");
         directory.seen(B, "Bob");
         directory.seen(C, "Carol");
@@ -676,5 +687,378 @@ class ScreensTest {
         block.setType(Material.LECTERN);
         click(open("Admin"), "Set law lectern");
         assertEquals(Optional.of(new BlockPos("world", 3, 64, -7)), locations.get(Locations.Kind.LAW_LECTERN));
+    }
+
+    // ---------------------------------------------------------------- economy (phase 2)
+
+    Ledger ledger;
+    DebtService debts;
+    TaxService tax;
+    BankService bank;
+    final FakeInventory inventory = new FakeInventory();
+    boolean nearBank = true;
+
+    /** Rebuilds ctx with the money bundle, as when the economy module is enabled. */
+    void economy() {
+        ledger = new Ledger(db, clock);
+        debts = new DebtService(db, clock, ledger, notifier);
+        tax = new TaxService(db, clock, () -> settings, offices, notifier);
+        bank = new BankService(db, clock, () -> settings, ledger, debts, tax, notifier);
+        Money money = new Money(ledger, debts, new PaymentService(ledger, debts, directory, notifier), bank, tax,
+            new GrantService(ledger, debts, offices, directory, () -> settings, notifier),
+            new AdminMoney(ledger, debts, notifier), new PublicLedger(db, directory), p -> nearBank,
+            p -> inventory);
+        ctx = new Ctx(ctx.settings(), ctx.clock(), citizenship, offices, elections, laws, pause, locations, directory,
+            notifier, ctx.messages(), ctx.menus(), ctx.reload(), money);
+    }
+
+    void fund(UUID who, long amount) {
+        ledger.mint(Ledger.account(who), amount, MoneyType.ADMIN_MINT, B, "test");
+    }
+
+    long bal(UUID who) {
+        return ledger.balance(Ledger.account(who));
+    }
+
+    void setFeeBp(int bp) {
+        db.run(c -> {
+            try (var ps = c.prepareStatement("UPDATE tax_rates SET fee_bp = ? WHERE effective_period = 0")) {
+                ps.setInt(1, bp);
+                ps.executeUpdate();
+            }
+        });
+    }
+
+    static NumberField numberField(Screen s, int i) {
+        assertInstanceOf(InputScreen.class, s);
+        return (NumberField) ((InputScreen) s).fields().get(i);
+    }
+
+    static String body(Screen s) {
+        return switch (s) {
+            case ConfirmScreen c -> strip(c.body());
+            case ListScreen l -> strip(l.body());
+            default -> throw new AssertionError("no body: " + s);
+        };
+    }
+
+    @Test void mainMenuOrderWithEconomy() {
+        economy();
+        assertEquals(List.of("Citizenship", "Elections", "Law book", "Bank & money", "Government", "Public record",
+            "Inbox (0)", "Admin"), labels(main()));
+        assertEquals(List.of("Balance", "Deposit", "Withdraw", "Pay", "My debt"), labels(open("Bank & money")));
+    }
+
+    @Test void mainMenuWithoutEconomyModuleIsPhase1Order() {
+        assertNull(ctx.money());
+        assertEquals(List.of("Citizenship", "Elections", "Law book", "Government", "Public record", "Inbox (0)",
+            "Admin"), labels(main()));
+        assertEquals(List.of("Laws", "Election results", "Admin overrides"), labels(open("Public record")));
+        grantAdmin();
+        assertFalse(labels(open("Admin")).contains("Adjust balance"));
+        citizens(ME);
+        makeLeader(ME);
+        assertFalse(labels(open("Government")).contains("Taxes"));
+    }
+
+    @Test void depositDisabledAwayFromBankWithReason() {
+        economy();
+        nearBank = false;
+        Screen bankScreen = open("Bank & money");
+        for (String label : List.of("Deposit", "Withdraw")) {
+            Button b = button(bankScreen, label);
+            assertFalse(b.enabled(), label);
+            assertTrue(strip(b.disabledReason()).toLowerCase().contains("bank"), b.disabledReason());
+        }
+        fund(ME, 5);
+        for (String label : List.of("Balance", "Pay", "My debt")) {
+            assertTrue(button(open("Bank & money"), label).enabled(), label + " works anywhere");
+        }
+        nearBank = true;
+        assertTrue(button(open("Bank & money"), "Deposit").enabled());
+    }
+
+    @Test void walkingAwayBeforeConfirmRefusesTheDeposit() {
+        economy();
+        inventory.set(10);
+        Screen confirm = submit(open("Bank & money", "Deposit"), List.of(4));
+        nearBank = false;
+        chat();
+        yes(confirm);
+        assertEquals(0, bal(ME));
+        assertEquals(10, inventory.plainDiamonds());
+        assertTrue(chat().stream().anyMatch(m -> m.contains("Go to a bank")));
+    }
+
+    @Test void pendingRecoveryDisablesEveryBankButton() {
+        economy();
+        inventory.set(10);
+        inventory.failAfter(3); // the process "dies" removing the diamonds: the row stays PENDING
+        assertThrows(FakeInventory.SimulatedCrash.class, () -> bank.deposit(ME, inventory, 2));
+        inventory.crash();
+        assertTrue(bank.hasPending(ME));
+        Screen bankScreen = open("Bank & money");
+        for (Button b : ((ListScreen) bankScreen).buttons()) {
+            assertFalse(b.enabled(), b.label());
+            assertTrue(strip(b.disabledReason()).contains("next log"), b.disabledReason());
+        }
+    }
+
+    @Test void depositFlowConfirmsThenDeposits() {
+        economy();
+        inventory.set(10);
+        Screen amount = open("Bank & money", "Deposit");
+        NumberField f = numberField(amount, 0);
+        assertEquals(1, f.min());
+        assertEquals(10, f.max(), "at most the diamonds held");
+        assertTrue(f.all());
+        Screen confirm = submit(amount, List.of(4));
+        assertInstanceOf(ConfirmScreen.class, confirm);
+        assertTrue(body(confirm).contains("4 diamonds") && body(confirm).contains("40 Credits"), body(confirm));
+        assertEquals(0, bal(ME), "nothing before Confirm");
+        Screen after = yes(confirm);
+        assertEquals(40, bal(ME));
+        assertEquals(6, inventory.plainDiamonds());
+        assertEquals(labels(open("Bank & money")), labels(after), "re-opens the bank");
+    }
+
+    @Test void depositWithoutDiamondsSaysSo() {
+        economy();
+        inventory.set(0);
+        Screen s = open("Bank & money", "Deposit");
+        assertInstanceOf(ListScreen.class, s, "back on the bank screen");
+        assertTrue(chat().stream().anyMatch(m -> m.contains("plain diamonds")));
+    }
+
+    @Test void withdrawConfirmShowsFeeAndTotal() {
+        economy();
+        setFeeBp(1000);
+        fund(ME, 100);
+        inventory.set(0);
+        Screen amount = open("Bank & money", "Withdraw");
+        assertEquals(9, numberField(amount, 0).max(), "9 x 10 + 9 fee = 99 <= 100; 10 would cost 110");
+        Screen confirm = submit(amount, List.of(5));
+        String b = body(confirm);
+        assertTrue(b.contains("5 diamonds") && b.contains("50 Credits") && b.contains("fee of 5 Credits")
+            && b.contains("55 Credits"), b);
+        yes(confirm);
+        assertEquals(45, bal(ME));
+        assertEquals(5, inventory.plainDiamonds());
+        assertEquals(5, ledger.balance(Ledger.TREASURY));
+    }
+
+    @Test void inventoryChangedBeforeConfirmIsRefused() {                 // Review Focus 3
+        economy();
+        inventory.set(10);
+        Screen confirm = submit(open("Bank & money", "Deposit"), List.of(5));
+        inventory.set(2); // diamonds moved away while the Confirm was open
+        chat();
+        yes(confirm);
+        assertEquals(0, bal(ME));
+        assertEquals(2, inventory.plainDiamonds());
+        assertTrue(chat().stream().anyMatch(m -> m.contains("You do not hold that many plain diamonds")));
+
+        fund(ME, 100);
+        Screen withdraw = submit(open("Bank & money", "Withdraw"), List.of(3));
+        inventory.capacity(3); // inventory filled meanwhile: 2 held, room for 1
+        chat();
+        yes(withdraw);
+        assertEquals(100, bal(ME));
+        assertEquals(2, inventory.plainDiamonds());
+        assertTrue(chat().stream().anyMatch(m -> m.contains("no room")));
+    }
+
+    @Test void bankFailureAfterSettlingShowsANeutralMessage() {
+        economy();
+        inventory.set(10);
+        Screen confirm = submit(open("Bank & money", "Deposit"), List.of(3));
+        inventory.failOnce(3); // removeDiamonds throws in-process; the bank settles it and rethrows
+        chat();
+        yes(confirm);
+        List<String> lines = chat();
+        assertTrue(lines.stream().anyMatch(m -> m.contains("Check your balance")), lines.toString());
+        assertTrue(lines.stream().noneMatch(m -> m.contains("deposited")), lines.toString());
+        assertTrue(ledger.audit().ok());
+    }
+
+    @Test void balanceIsPrivateAndShownOnlyToTheOwner() {
+        economy();
+        fund(ME, 42);
+        fund(B, 999);
+        Screen bankScreen = open("Bank & money");
+        assertTrue(body(bankScreen).contains("42 Credits"), body(bankScreen));
+        chat();
+        click(bankScreen, "Balance");
+        List<String> lines = chat();
+        assertTrue(lines.stream().anyMatch(m -> m.contains("42 Credits")), lines.toString());
+        assertTrue(lines.stream().noneMatch(m -> m.contains("999")));
+    }
+
+    @Test void payFlowPicksPlayerThenAmountThenConfirms() {
+        economy();
+        fund(ME, 30);
+        Screen picker = open("Bank & money", "Pay");
+        assertEquals(List.of("Bob", "Carol", "Dave"), labels(picker).stream().sorted().toList(), "never yourself");
+        Screen amount = click(picker, "Bob");
+        assertEquals(30, numberField(amount, 0).max());
+        Screen confirm = submit(amount, List.of(12));
+        assertTrue(body(confirm).contains("Bob") && body(confirm).contains("12 Credits"), body(confirm));
+        assertEquals(30, bal(ME));
+        yes(confirm);
+        assertEquals(18, bal(ME));
+        assertEquals(12, bal(B));
+    }
+
+    @Test void payWithEmptyBalanceIsDisabled() {
+        economy();
+        Button pay = button(open("Bank & money"), "Pay");
+        assertFalse(pay.enabled());
+        assertNotNull(pay.disabledReason());
+    }
+
+    @Test void repayFlowFromMyDebt() {
+        economy();
+        debts.add(ME, "TAX_FLAT", "p0", 30);
+        fund(ME, 10);
+        Screen myDebt = open("Bank & money", "My debt");
+        assertTrue(body(myDebt).contains("30 Credits"), body(myDebt));
+        Screen amount = click(myDebt, "Repay");
+        assertEquals(10, numberField(amount, 0).max(), "at most the balance and the debt");
+        Screen confirm = submit(amount, List.of(10));
+        assertEquals(30, debts.owed(ME));
+        yes(confirm);
+        assertEquals(20, debts.owed(ME));
+        assertEquals(0, bal(ME));
+        assertFalse(button(open("Bank & money", "My debt"), "Repay").enabled(), "no money left to repay with");
+    }
+
+    @Test void taxScreenFieldsAreCappedByCharter() {
+        economy();
+        citizens(ME);
+        makeLeader(ME);
+        Screen gov = open("Government");
+        assertEquals(List.of("Appoint Police", "Appoint Judge", "Dismiss", "Enact law", "Repeal law", "Resign",
+            "Taxes", "Salaries", "Grant", "Debtors"), labels(gov));
+        Screen taxes = click(gov, "Taxes");
+        Settings.Economy e = settings.economy();
+        assertEquals(e.maxFlatTax(), numberField(taxes, 0).max());
+        assertEquals(e.maxWealthBp(), numberField(taxes, 1).max());
+        assertEquals(e.maxBankFeeBp(), numberField(taxes, 2).max());
+        Screen confirm = submit(taxes, List.of(15, 250, 100));
+        assertTrue(body(confirm).contains("2.50%") && body(confirm).contains("1.00%"), body(confirm));
+        assertTrue(tax.pending().isEmpty(), "nothing before Confirm");
+        yes(confirm);
+        assertEquals(15, tax.pending().orElseThrow().rates().flat());
+        assertEquals(250, tax.pending().orElseThrow().rates().wealthBp());
+        assertEquals(100, tax.pending().orElseThrow().rates().feeBp());
+
+        Screen salaries = click(open("Government"), "Salaries");
+        for (int i = 0; i < 3; i++) {
+            assertEquals(e.maxSalary(), numberField(salaries, i).max());
+        }
+        assertEquals(15, numberField(click(open("Government"), "Taxes"), 0).initial(), "starts from pending");
+        yes(submit(salaries, List.of(40, 30, 20)));
+        TaxService.Pending pending = tax.pending().orElseThrow();
+        assertEquals(15, pending.rates().flat(), "the salary change keeps the pending taxes");
+        assertEquals(40, pending.rates().salaryLeader());
+        assertEquals(30, pending.rates().salaryJudge());
+        assertEquals(20, pending.rates().salaryPolice());
+    }
+
+    @Test void grantFlowPaysFromTheTreasury() {
+        economy();
+        citizens(ME);
+        makeLeader(ME);
+        assertFalse(button(open("Government"), "Grant").enabled(), "empty treasury");
+        ledger.mint(Ledger.TREASURY, 100, MoneyType.ADMIN_MINT, B, "test");
+        Screen picker = open("Government", "Grant");
+        assertFalse(labels(picker).contains("Alice"), "no self-grant by default");
+        Screen input = click(picker, "Carol");
+        assertEquals(100, numberField(input, 0).max());
+        assertInstanceOf(TextField.class, ((InputScreen) input).fields().get(1));
+        Screen confirm = submit(input, List.of(25, "Road repairs"));
+        assertTrue(body(confirm).contains("Carol") && body(confirm).contains("Road repairs"), body(confirm));
+        yes(confirm);
+        assertEquals(25, bal(C));
+        assertEquals(75, ledger.balance(Ledger.TREASURY));
+    }
+
+    @Test void debtorsVisibleOnlyToPoliceAndLeader() {
+        economy();
+        citizens(ME, B, C);
+        debts.add(C, "TAX_FLAT", "p0", 7);
+        assertFalse(button(main(), "Government").enabled(), "a plain citizen cannot open Government");
+        makeLeader(B);
+        assertTrue(offices.appoint(B, ME, Office.POLICE).ok());
+        Screen gov = open("Government");
+        assertTrue(button(gov, "Debtors").enabled());
+        assertFalse(button(gov, "Taxes").enabled());
+        String list = text(click(gov, "Debtors"));
+        assertTrue(list.contains("Carol") && list.contains("7 Credits"), list);
+        assertFalse(list.contains(C.toString()), "names, never UUIDs");
+    }
+
+    @Test void publicRecordShowsTreasuryAndLedger() {
+        economy();
+        citizens(ME);
+        makeLeader(ME);
+        ledger.mint(Ledger.TREASURY, 80, MoneyType.ADMIN_MINT, B, "seed");
+        assertTrue(tax.set(ME, new TaxRates(5, 100, 200, 0, 0, 0)).ok());
+        Screen record = open("Public record");
+        assertEquals(List.of("Laws", "Election results", "Admin overrides", "Treasury", "Treasury ledger"),
+            labels(record));
+        String treasury = text(click(record, "Treasury"));
+        assertTrue(treasury.contains("80 Credits"), treasury);
+        assertTrue(treasury.contains("1.00%") && treasury.contains("2.00%"), "pending rates shown: " + treasury);
+        assertTrue(new GrantService(ledger, debts, offices, directory, () -> settings, notifier)
+            .grant(ME, C, 30, "Bridge").ok());
+        String lines = text(click(open("Public record"), "Treasury ledger"));
+        assertTrue(lines.contains("Carol") && lines.contains("Bridge") && lines.contains("30"), lines);
+    }
+
+    @Test void adminAdjustBalanceConfirmsFirst() {
+        economy();
+        grantAdmin();
+        Screen admin = open("Admin");
+        assertTrue(labels(admin).containsAll(List.of("Set / unset bank", "Adjust balance", "Disputed bank actions")),
+            labels(admin).toString());
+        Screen targets = click(admin, "Adjust balance");
+        assertEquals("Treasury", labels(targets).get(0));
+        Screen input = click(targets, "Bob");
+        Screen confirm = submit(input, List.of(0, 25, "Refund"));
+        assertTrue(body(confirm).contains("Bob") && body(confirm).contains("25"), body(confirm));
+        assertEquals(0, bal(B));
+        yes(confirm);
+        assertEquals(25, bal(B));
+        yes(submit(click(click(open("Admin"), "Adjust balance"), "Bob"), List.of(1, 5, "Oops")));
+        assertEquals(20, bal(B));
+    }
+
+    @Test void adminSettlesDisputedBankActions() {
+        economy();
+        grantAdmin();
+        assertFalse(button(open("Admin"), "Disputed bank actions").enabled(), "none disputed");
+        inventory.set(10);
+        inventory.failAfter(3);
+        assertThrows(FakeInventory.SimulatedCrash.class, () -> bank.deposit(ME, inventory, 2));
+        inventory.crash();
+        inventory.set(4); // neither before (10) nor after (8)
+        bank.recover(ME, inventory);
+        assertEquals(1, bank.disputed().size());
+        Screen list = open("Admin", "Disputed bank actions");
+        assertEquals(1, labels(list).size());
+        assertTrue(labels(list).get(0).contains("Alice"), labels(list).toString());
+        Screen choice = click(list, labels(list).get(0));
+        assertEquals(List.of("Complete", "Void"), labels(choice));
+        Screen confirm = click(choice, "Void");
+        assertInstanceOf(ConfirmScreen.class, confirm);
+        assertEquals(1, bank.disputed().size());
+        yes(confirm);
+        assertEquals(0, bank.disputed().size());
+    }
+
+    @Test void moneyScreenWithoutTheBundleGoesBackToTheMainMenu() {
+        Screen s = BankScreens.screen(ctx, player);
+        assertEquals(labels(main()), labels(s));
     }
 }

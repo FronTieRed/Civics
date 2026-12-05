@@ -99,7 +99,7 @@ public final class CivicsPlugin extends JavaPlugin {
         Menus menus = new Menus(chest, form, FloodgateHook.detector());
 
         Ctx ctx = new Ctx(config::settings, clock, citizenship, offices, elections, laws, pause, locations,
-            directory, notifier, config.messages(), menus, config::load);
+            directory, notifier, config.messages(), menus, config::load, null); // money: wired in Task 12
 
         LawLectern lectern = new LawLectern(this, laws, locations, clock, text, getLogger());
         getServer().getPluginManager().registerEvents(new Listeners(ctx), this);

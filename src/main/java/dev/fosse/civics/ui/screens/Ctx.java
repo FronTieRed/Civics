@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 
@@ -31,11 +32,12 @@ import org.bukkit.entity.Player;
  * with that player's latest name (services pass players as UUID strings; spec 3.7).
  *
  * @param reload re-reads the configuration ({@code /civics admin reload}); a no-op in tests
+ * @param money  the economy services; null while the economy module is disabled
  */
 public record Ctx(Supplier<Settings> settings, Clock clock, CitizenshipService citizenship, OfficeService offices,
                   ElectionService elections, LawService laws, PauseService pause, Locations locations,
                   PlayerDirectory directory, StoredNotifier notifier, Messages messages, Menus menus,
-                  Runnable reload) {
+                  Runnable reload, Money money) {
 
     public static final String ADMIN_PERMISSION = "civics.admin";
     /** Most pages a text screen gets (a written book holds 100). */
@@ -82,6 +84,22 @@ public record Ctx(Supplier<Settings> settings, Clock clock, CitizenshipService c
         };
     }
 
+    /** An amount with the currency name: "1 Credit", "12 Credits". */
+    public String amount(long units) {
+        Settings.Economy e = settings.get().economy();
+        return units + " " + (units == 1 ? e.currencySingular() : e.currencyPlural());
+    }
+
+    /** Basis points as a percentage with two decimals: 500 → "5.00%". */
+    public static String percent(int bp) {
+        return String.format(Locale.ROOT, "%d.%02d%%", bp / 100, bp % 100);
+    }
+
+    /** True when the economy module is on: the money bundle exists and the configuration still enables it. */
+    public boolean economy() {
+        return money != null && settings.get().economyEnabled();
+    }
+
     // ---------------------------------------------------------------- flow
 
     public void open(Player player, Screen screen) {
@@ -101,6 +119,10 @@ public record Ctx(Supplier<Settings> settings, Clock clock, CitizenshipService c
 
     public boolean isLeader(Player player) {
         return offices.leader().filter(player.getUniqueId()::equals).isPresent();
+    }
+
+    public boolean isPolice(Player player) {
+        return offices.police().contains(player.getUniqueId());
     }
 
     public static boolean isAdmin(Player player) {

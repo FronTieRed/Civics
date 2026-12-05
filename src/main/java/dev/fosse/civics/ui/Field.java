@@ -10,13 +10,21 @@ public sealed interface Field permits Field.TextField, Field.NumberField, Field.
     /** Free text. {@code maxLength <= 0} means no limit; {@code multiline} lets Java players type several lines. */
     record TextField(String label, String placeholder, int maxLength, boolean multiline) implements Field {}
 
-    record NumberField(String label, int min, int max, int step, int initial) implements Field {
+    /**
+     * A whole number in [min, max]. {@code all}: {@code max} means "everything" (all diamonds held, all money), so
+     * the amount entry offers a one-step way to pick it (E§9).
+     */
+    record NumberField(String label, int min, int max, int step, int initial, boolean all) implements Field {
         public NumberField {
             if (min > max) {
                 throw new IllegalArgumentException("min > max");
             }
             step = Math.max(1, step);
             initial = Math.clamp(initial, min, max);
+        }
+
+        public NumberField(String label, int min, int max, int step, int initial) {
+            this(label, min, max, step, initial, false);
         }
 
         public int clamp(int value) {

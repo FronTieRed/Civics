@@ -1,5 +1,6 @@
 package dev.fosse.civics.ui.chest;
 
+import dev.fosse.civics.ui.AmountParser;
 import dev.fosse.civics.ui.Button;
 import dev.fosse.civics.ui.Field;
 import dev.fosse.civics.ui.Field.ChoiceField;
@@ -35,7 +36,8 @@ import org.bukkit.plugin.Plugin;
 
 /**
  * Java renderer: list and confirm screens as chests, text input through {@link ChatPrompt}, number / choice /
- * toggle input through small picker chests, long text as a virtual book. Every click in a Civics chest is
+ * toggle input through small picker chests (a large number range through {@link AmountPicker}), long text as a
+ * virtual book. Every click in a Civics chest is
  * cancelled and runs the slot's action whatever the click type; the action runs on the next tick.
  */
 public final class ChestRenderer implements Renderer, Listener {
@@ -163,7 +165,13 @@ public final class ChestRenderer implements Renderer, Listener {
                 player.closeInventory();
                 prompt.ask(player, f, answer::accept, cancel);
             }
-            case NumberField f -> openNumber(player, f, answer, cancel);
+            case NumberField f -> {
+                if (AmountParser.typed(f)) {
+                    AmountPicker.open(player, f, text, answer, cancel);
+                } else {
+                    openNumber(player, f, answer, cancel);
+                }
+            }
             case ChoiceField f -> {
                 List<Button> options = new ArrayList<>();
                 for (int i = 0; i < f.options().size(); i++) {
@@ -325,13 +333,13 @@ public final class ChestRenderer implements Renderer, Listener {
         return r != null ? r : () -> {};
     }
 
-    private static void say(Player player, String legacy) {
+    static void say(Player player, String legacy) {
         if (legacy != null && !legacy.isBlank()) {
             player.sendMessage(UiText.legacy(legacy));
         }
     }
 
-    private static ItemStack item(Material icon, String label) {
+    static ItemStack item(Material icon, String label) {
         return item(icon, label, null);
     }
 

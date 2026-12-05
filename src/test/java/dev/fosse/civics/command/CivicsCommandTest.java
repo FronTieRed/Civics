@@ -155,7 +155,7 @@ class CivicsCommandTest {
         }
         Menus menus = new Menus((p, screen) -> opened.put(p.getUniqueId(), screen), null, u -> false);
         ctx = new Ctx(() -> settings, clock, citizenship, offices, elections, laws, pause, locations, directory,
-            notifier, new Messages(yaml), menus, reloads::incrementAndGet);
+            notifier, new Messages(yaml), menus, reloads::incrementAndGet, null);
         directory.seen(ME, "Alice");
         directory.seen(B, "Bob");
         directory.seen(C, "Carol");

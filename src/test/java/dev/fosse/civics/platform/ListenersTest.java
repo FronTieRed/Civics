@@ -102,7 +102,7 @@ class ListenersTest {
         }
         Menus menus = new Menus((p, screen) -> opened.put(p.getUniqueId(), screen), null, u -> false);
         ctx = new Ctx(() -> settings, clock, citizenship, offices, elections, laws, new PauseService(db, clock, notifier),
-            locations, directory, notifier, new Messages(yaml), menus, () -> {});
+            locations, directory, notifier, new Messages(yaml), menus, () -> {}, null);
         server.getPluginManager().registerEvents(new Listeners(ctx), plugin);
         while (alice.nextComponentMessage() != null) {
             // drop whatever MockBukkit said on join

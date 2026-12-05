@@ -3,7 +3,9 @@ package dev.fosse.civics.ui.screens;
 import dev.fosse.civics.core.Outcome;
 import dev.fosse.civics.core.admin.Locations.BlockPos;
 import dev.fosse.civics.core.admin.Locations.Kind;
+import dev.fosse.civics.core.bank.JournalEntry;
 import dev.fosse.civics.core.election.ElectionPhase;
+import dev.fosse.civics.core.money.Ledger;
 import dev.fosse.civics.ui.Button;
 import dev.fosse.civics.ui.Field;
 import dev.fosse.civics.ui.Screen.ConfirmScreen;
@@ -17,10 +19,15 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 
-/** Admin tools (needs {@code civics.admin}): locations, first election, alt flag, pause / resume. */
+/**
+ * Admin tools (needs {@code civics.admin}): locations, first election, alt flag, pause / resume; with the economy
+ * module also bank blocks, balance adjustment and disputed bank actions (E§8).
+ */
 public final class AdminScreens {
     /** How far away the block an admin looks at may be. */
     static final int REACH = 5;
+    /** Longest reason for a balance adjustment; it is shown in the public record. */
+    static final int ADJUST_REASON_MAX = 100;
 
     private AdminScreens() {}
 
@@ -52,6 +59,22 @@ public final class AdminScreens {
         String pause = paused ? ctx.plain("screen.admin.resume") : ctx.plain("screen.admin.pause");
         b.add(gate(admin, noPerm, Button.of(pause, paused ? Material.LIME_DYE : Material.RED_DYE,
             () -> ctx.open(p, pauseConfirm(ctx, p)))));
+
+        if (ctx.economy()) {
+            b.add(gate(admin, noPerm, Button.of(ctx.plain("screen.admin.bank"), Material.GOLD_BLOCK, () -> {
+                ctx.tell(p, "screen.admin.bank-hint");
+                ctx.open(p, screen(ctx, p));
+            })));
+            b.add(gate(admin, noPerm, Button.of(ctx.plain("screen.admin.adjust"), Material.GOLD_INGOT,
+                () -> ctx.open(p, adjustTargets(ctx, p)))));
+            String disputed = ctx.plain("screen.admin.disputed");
+            if (admin && ctx.money().bank().disputed().isEmpty()) {
+                b.add(Button.disabled(disputed, Material.CAULDRON, ctx.plain("screen.reason.no-disputes")));
+            } else {
+                b.add(gate(admin, noPerm, Button.of(disputed, Material.CAULDRON,
+                    () -> ctx.open(p, disputedList(ctx, p)))));
+            }
+        }
 
         return new ListScreen(ctx.plain("screen.admin.title"),
             paused ? ctx.plain("screen.admin.body-paused") : ctx.plain("screen.admin.body"), b,
@@ -124,6 +147,94 @@ public final class AdminScreens {
         return ctx.confirm(ctx.plain("screen.admin.alt"), body,
             () -> guarded(ctx, p, () -> ctx.citizenship().setAlt(p.getUniqueId(), target, alt)),
             () -> ctx.open(p, altPicker(ctx, p)));
+    }
+
+    // ---------------------------------------------------------------- money (E§8)
+
+    /** As {@link #guarded}, and only while the economy module is on. */
+    private static void moneyGuarded(Ctx ctx, Player p, Supplier<Outcome> call) {
+        if (!ctx.economy()) {
+            MainMenu.open(ctx, p);
+            return;
+        }
+        guarded(ctx, p, call);
+    }
+
+    /** The Treasury first, then every known player. */
+    public static ListScreen adjustTargets(Ctx ctx, Player p) {
+        List<Button> b = new ArrayList<>();
+        b.add(Button.of(ctx.plain("screen.admin.adjust-treasury"), Material.GOLD_BLOCK,
+            () -> ctx.open(p, adjustInput(ctx, p, Ledger.TREASURY))));
+        for (UUID u : ctx.directory().all()) {
+            b.add(Button.of(ctx.plain("screen.pick.player", u.toString()), Material.PLAYER_HEAD,
+                () -> ctx.open(p, adjustInput(ctx, p, u.toString()))));
+        }
+        return new ListScreen(ctx.plain("screen.admin.adjust"), ctx.plain("screen.admin.adjust-body"), b,
+            () -> ctx.open(p, screen(ctx, p)));
+    }
+
+    /** "Treasury" or the player's UUID string (rendered as the name). */
+    private static String accountName(Ctx ctx, String account) {
+        return Ledger.TREASURY.equals(account) ? ctx.plain("screen.admin.adjust-treasury") : account;
+    }
+
+    /** Add or remove, the amount and the reason. The title shows the current balance (admins may read it, E§3). */
+    public static InputScreen adjustInput(Ctx ctx, Player p, String account) {
+        long balance = ctx.economy() ? ctx.money().ledger().balance(account) : 0;
+        List<Field> fields = List.of(
+            new Field.ChoiceField(ctx.plain("screen.admin.adjust-direction"),
+                List.of(ctx.plain("screen.admin.adjust-add"), ctx.plain("screen.admin.adjust-remove")), 0),
+            new Field.NumberField(ctx.plain("screen.bank.amount"), 1, Integer.MAX_VALUE, 1, 1),
+            new Field.TextField(ctx.plain("screen.admin.adjust-reason"), ctx.plain("screen.admin.adjust-reason-hint"),
+                ADJUST_REASON_MAX, false));
+        return new InputScreen(ctx.plain("screen.admin.adjust-title", accountName(ctx, account), ctx.amount(balance)),
+            fields, v -> {
+                long amount = (Integer) v.get(1);
+                long delta = (Integer) v.get(0) == 0 ? amount : -amount;
+                ctx.open(p, adjustConfirm(ctx, p, account, delta, (String) v.get(2)));
+            }, () -> ctx.open(p, adjustTargets(ctx, p)));
+    }
+
+    public static ConfirmScreen adjustConfirm(Ctx ctx, Player p, String account, long delta, String reason) {
+        String body = ctx.plain(delta > 0 ? "screen.admin.adjust-confirm-add" : "screen.admin.adjust-confirm-remove",
+            ctx.amount(Math.abs(delta)), accountName(ctx, account), reason);
+        return ctx.confirm(ctx.plain("screen.admin.adjust"), body,
+            () -> moneyGuarded(ctx, p, () -> ctx.money().admin().adjust(p.getUniqueId(), account, delta, reason)),
+            () -> ctx.open(p, adjustTargets(ctx, p)));
+    }
+
+    /** DISPUTED bank actions, oldest first (E§4.3). */
+    public static ListScreen disputedList(Ctx ctx, Player p) {
+        List<Button> b = new ArrayList<>();
+        if (ctx.economy()) {
+            for (JournalEntry e : ctx.money().bank().disputed()) {
+                b.add(Button.of(ctx.plain("screen.admin.disputed-entry", String.valueOf(e.id()), e.player().toString(),
+                    "withdraw".equals(e.kind()) ? ctx.plain("screen.admin.kind-withdraw")
+                        : ctx.plain("screen.admin.kind-deposit"), String.valueOf(e.diamonds())), Material.PAPER,
+                    () -> ctx.open(p, disputedChoice(ctx, p, e))));
+            }
+        }
+        String body = b.isEmpty() ? ctx.plain("screen.admin.disputed-none") : ctx.plain("screen.admin.disputed-body");
+        return new ListScreen(ctx.plain("screen.admin.disputed"), body, b, () -> ctx.open(p, screen(ctx, p)));
+    }
+
+    public static ListScreen disputedChoice(Ctx ctx, Player p, JournalEntry e) {
+        List<Button> b = List.of(
+            Button.of(ctx.plain("screen.admin.complete"), Material.LIME_DYE,
+                () -> ctx.open(p, resolveConfirm(ctx, p, e, true))),
+            Button.of(ctx.plain("screen.admin.void"), Material.RED_DYE,
+                () -> ctx.open(p, resolveConfirm(ctx, p, e, false))));
+        return new ListScreen(ctx.plain("screen.admin.disputed"), ctx.plain("screen.admin.disputed-choice",
+            String.valueOf(e.id())), b, () -> ctx.open(p, disputedList(ctx, p)));
+    }
+
+    public static ConfirmScreen resolveConfirm(Ctx ctx, Player p, JournalEntry e, boolean complete) {
+        String id = String.valueOf(e.id());
+        String body = complete ? ctx.plain("screen.admin.complete-confirm", id, e.player().toString())
+            : ctx.plain("screen.admin.void-confirm", id, e.player().toString());
+        return ctx.confirm(ctx.plain("screen.admin.disputed"), body,
+            () -> moneyGuarded(ctx, p, () -> ctx.money().bank().resolve(p.getUniqueId(), e.id(), complete)),
+            () -> ctx.open(p, disputedChoice(ctx, p, e)));
     }
 
     // ---------------------------------------------------------------- pause

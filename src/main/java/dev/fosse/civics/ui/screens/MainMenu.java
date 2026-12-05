@@ -9,7 +9,10 @@ import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
-/** The root menu. Same list for everyone; Government and Admin are greyed with a reason when not allowed. */
+/**
+ * The root menu. Same list for everyone; Government and Admin are greyed with a reason when not allowed. With the
+ * economy module, "Bank & money" follows "Law book" (E§9).
+ */
 public final class MainMenu {
     private MainMenu() {}
 
@@ -22,8 +25,12 @@ public final class MainMenu {
             () -> ctx.open(p, ElectionScreens.screen(ctx, p))));
         b.add(Button.of(ctx.plain("screen.main.laws"), Material.WRITABLE_BOOK,
             () -> ctx.open(p, LawScreens.screen(ctx, p))));
+        if (ctx.economy()) {
+            b.add(Button.of(ctx.plain("screen.main.bank"), Material.GOLD_INGOT, () -> BankScreens.open(ctx, p)));
+        }
         String gov = ctx.plain("screen.main.government");
-        b.add(ctx.isLeader(p)
+        // With the economy, Police open Government too: its Debtors list is theirs as well (E§2.5).
+        b.add(ctx.isLeader(p) || ctx.economy() && ctx.isPolice(p)
             ? Button.of(gov, Material.GOLDEN_HELMET, () -> ctx.open(p, GovernmentScreens.screen(ctx, p)))
             : Button.disabled(gov, Material.GOLDEN_HELMET,
                 ctx.plain("screen.reason.leader-only", ctx.settings().get().leaderTitle())));

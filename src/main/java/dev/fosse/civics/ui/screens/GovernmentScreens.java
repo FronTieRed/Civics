@@ -16,7 +16,11 @@ import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
-/** The Leader's screens: appoint, dismiss, enact, repeal, resign. Every action ends in a Confirm. */
+/**
+ * The Leader's screens: appoint, dismiss, enact, repeal, resign, and with the economy module taxes, salaries, grant
+ * and debtors ({@link TreasuryScreens}; Police may open this screen for the debtors list). Every action ends in a
+ * Confirm.
+ */
 public final class GovernmentScreens {
     /**
      * Charter caps (spec section 2: max fine 200, max sentence 60 active minutes). Phase 1 has no justice, so they
@@ -78,6 +82,10 @@ public final class GovernmentScreens {
         String resign = ctx.plain("screen.gov.resign");
         b.add(leader ? Button.of(resign, Material.IRON_DOOR, () -> ctx.open(p, resignConfirm(ctx, p)))
             : Button.disabled(resign, Material.IRON_DOOR, notLeader));
+
+        if (ctx.economy()) {
+            b.addAll(TreasuryScreens.governmentButtons(ctx, p));
+        }
 
         return new ListScreen(ctx.plain("screen.gov.title"), ctx.plain("screen.gov.body", s.leaderTitle()), b,
             () -> MainMenu.open(ctx, p));
