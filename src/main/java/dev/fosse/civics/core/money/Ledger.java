@@ -119,6 +119,26 @@ public final class Ledger {
         });
     }
 
+    /**
+     * Replaces the stored rate. Only legal while no account holds a balance (changing the rate under live money
+     * would silently re-price it); returns false, changing nothing, otherwise. One transaction.
+     */
+    public boolean setRate(long rate) {
+        if (rate <= 0) {
+            throw new IllegalArgumentException("rate must be positive");
+        }
+        return db.tx(c -> {
+            if (scalar(c, "SELECT COUNT(*) FROM accounts WHERE balance > 0") > 0) {
+                return false;
+            }
+            try (PreparedStatement ps = c.prepareStatement("UPDATE economy_meta SET rate = ? WHERE id = 1")) {
+                ps.setLong(1, rate);
+                ps.executeUpdate();
+            }
+            return true;
+        });
+    }
+
     /** True while any account holds a non-zero balance. */
     public boolean anyBalance() {
         return db.tx(c -> scalar(c, "SELECT COUNT(*) FROM accounts WHERE balance > 0") > 0);

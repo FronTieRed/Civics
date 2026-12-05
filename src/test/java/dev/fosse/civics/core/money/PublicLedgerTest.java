@@ -1,0 +1,149 @@
+package dev.fosse.civics.core.money;
+
+import static dev.fosse.civics.core.money.Ledger.TREASURY;
+import static dev.fosse.civics.core.money.MoneyType.*;
+import static dev.fosse.civics.storage.TestDb.exec;
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.fosse.civics.FakeClock;
+import dev.fosse.civics.core.player.PlayerDirectory;
+import dev.fosse.civics.storage.Database;
+import dev.fosse.civics.storage.TestDb;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PublicLedgerTest {
+    private static final UUID A = new UUID(0, 1), B = new UUID(0, 2), C = new UUID(0, 3), L = new UUID(0, 4);
+    private Database db;
+    private FakeClock clock;
+    private Ledger ledger;
+    private PublicLedger pub;
+
+    @BeforeEach
+    void setUp() {
+        db = TestDb.fresh();
+        clock = new FakeClock();
+        ledger = new Ledger(db, clock);
+        PlayerDirectory dir = new PlayerDirectory(db, clock);
+        dir.seen(A, "Alice");
+        dir.seen(B, "Bob");
+        dir.seen(C, "Carol");
+        dir.seen(L, "Lena");
+        pub = new PublicLedger(db, dir);
+    }
+
+    private static String acct(UUID u) {
+        return Ledger.account(u);
+    }
+
+    private void tick() {
+        clock.advance(Duration.ofSeconds(1));
+    }
+
+    @Test void privateMovementsNeverAppear() {
+        ledger.mint(acct(A), 100, DEPOSIT, A, "d");
+        ledger.transfer(acct(A), acct(B), 10, PAYMENT, A, "pay");
+        ledger.burn(acct(A), 20, WITHDRAW, A, "w");
+        assertTrue(pub.lines(50, 0).isEmpty());
+    }
+
+    @Test void wealthTaxFeesAndDebtRepaymentsAreAggregatedPerPeriod() {
+        ledger.setPeriod(4);
+        for (UUID u : List.of(A, B, C)) {
+            ledger.mint(acct(u), 100, DEPOSIT, u, "d");
+            tick();
+        }
+        ledger.transfer(acct(A), TREASURY, 5, TAX_WEALTH, null, "wealth");
+        ledger.transfer(acct(B), TREASURY, 7, TAX_WEALTH, null, "wealth");
+        ledger.transfer(acct(C), TREASURY, 9, TAX_WEALTH, null, "wealth");
+        ledger.transfer(acct(A), TREASURY, 2, DEBT_REPAY, null, "repay");
+        ledger.transfer(acct(A), TREASURY, 3, DEBT_REPAY, null, "repay");
+        ledger.setPeriod(5);
+        ledger.transfer(acct(A), TREASURY, 4, TAX_WEALTH, null, "wealth");
+
+        List<PublicLedger.Line> lines = pub.lines(50, 0);
+        assertEquals(3, lines.size());
+        PublicLedger.Line w4 = lines.stream().filter(l -> l.type().equals("TAX_WEALTH") && l.amount() == 21)
+            .findFirst().orElseThrow();
+        assertEquals("3 payers", w4.who());
+        PublicLedger.Line w5 = lines.stream().filter(l -> l.amount() == 4).findFirst().orElseThrow();
+        assertEquals("1 payers", w5.who());
+        PublicLedger.Line dr = lines.stream().filter(l -> l.type().equals("DEBT_REPAY")).findFirst().orElseThrow();
+        assertEquals(5, dr.amount());
+        assertEquals("1 payers", dr.who());
+        assertFalse(w4.adminOverride());
+        for (PublicLedger.Line l : lines) {
+            for (String n : List.of("Alice", "Bob", "Carol", A.toString(), B.toString(), C.toString())) {
+                assertFalse((l.who() + l.reason()).contains(n));
+            }
+        }
+    }
+
+    @Test void bankFeesCountOnlyWhatReachedTheTreasury() {
+        ledger.setPeriod(2);
+        ledger.mint(acct(A), 100, DEPOSIT, A, "d");
+        ledger.mint(acct(B), 100, DEPOSIT, B, "d");
+        // Completed withdrawal by A: fee player -> ESCROW (step 2), ESCROW -> TREASURY (step 4).
+        ledger.transfer(acct(A), Ledger.ESCROW, 3, BANK_FEE, A, "fee");
+        ledger.transfer(Ledger.ESCROW, TREASURY, 3, BANK_FEE, A, "fee");
+        // Voided withdrawal by B: the fee is refunded ESCROW -> player and never reaches the Treasury.
+        ledger.transfer(acct(B), Ledger.ESCROW, 4, BANK_FEE, B, "fee");
+        ledger.transfer(Ledger.ESCROW, acct(B), 4, BANK_FEE, B, "refund");
+        // A second completed withdrawal by A.
+        ledger.transfer(acct(A), Ledger.ESCROW, 2, BANK_FEE, A, "fee");
+        ledger.transfer(Ledger.ESCROW, TREASURY, 2, BANK_FEE, A, "fee");
+
+        List<PublicLedger.Line> lines = pub.lines(50, 0);
+        assertEquals(1, lines.size());
+        assertEquals("BANK_FEE", lines.get(0).type());
+        assertEquals(5, lines.get(0).amount());
+        assertEquals("1 payers", lines.get(0).who());
+        assertEquals(5, pub.treasuryBalance());
+    }
+
+    @Test void flatTaxSalaryGrantArePerPerson() {
+        ledger.setPeriod(1);
+        ledger.mint(acct(A), 100, DEPOSIT, A, "d");
+        ledger.mint(TREASURY, 100, ADMIN_MINT, L, "seed");
+        tick();
+        ledger.transfer(acct(A), TREASURY, 10, TAX_FLAT, null, "flat");
+        tick();
+        ledger.transfer(TREASURY, acct(L), 6, SALARY, null, "salary");
+        tick();
+        ledger.transfer(TREASURY, acct(B), 8, GRANT, L, "grant");
+        tick();
+        db.run(c -> exec(c, "INSERT INTO skipped_salaries(period, uuid, office, amount) VALUES(1, '" + C
+            + "', 'JUDGE', 6)"));
+
+        List<PublicLedger.Line> lines = pub.lines(50, 0);
+        assertEquals(5, lines.size());
+        assertTrue(lines.stream().anyMatch(l -> l.type().equals("TAX_FLAT") && l.who().equals("Alice")
+            && l.amount() == 10));
+        assertTrue(lines.stream().anyMatch(l -> l.type().equals("SALARY") && l.who().equals("Lena")
+            && l.amount() == 6));
+        assertTrue(lines.stream().anyMatch(l -> l.type().equals("GRANT") && l.who().equals("Bob")
+            && l.amount() == 8));
+        PublicLedger.Line seed = lines.stream().filter(l -> l.type().equals("ADMIN_MINT")).findFirst().orElseThrow();
+        assertEquals("Treasury", seed.who());
+        assertTrue(seed.adminOverride());
+        PublicLedger.Line skipped = lines.stream().filter(l -> l.reason().equals("skipped")).findFirst().orElseThrow();
+        assertEquals("Carol", skipped.who());
+        assertEquals(0, skipped.amount());
+        for (int i = 1; i < lines.size(); i++) {
+            assertFalse(lines.get(i).at().isAfter(lines.get(i - 1).at()));
+        }
+    }
+
+    @Test void limitAndOffsetPage() {
+        for (int i = 0; i < 4; i++) {
+            ledger.mint(TREASURY, 1 + i, ADMIN_MINT, L, "m" + i);
+            tick();
+        }
+        assertEquals(List.of("m3", "m2"), pub.lines(2, 0).stream().map(PublicLedger.Line::reason).toList());
+        assertEquals(List.of("m1", "m0"), pub.lines(2, 2).stream().map(PublicLedger.Line::reason).toList());
+        assertTrue(pub.lines(2, 9).isEmpty());
+    }
+}
