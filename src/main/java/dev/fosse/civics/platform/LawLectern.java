@@ -134,7 +134,9 @@ public final class LawLectern implements Listener {
     }
 
     private ItemStack book() {
-        List<String> pages = LawBookPages.render(laws.all(), clock.instant(), k -> UiText.strip(text.plain(k)));
+        // String pages are read as legacy text: a section sign typed into a law would turn into a colour code.
+        List<String> pages = LawBookPages.render(laws.all(), clock.instant(), k -> UiText.strip(text.plain(k)))
+            .stream().map(page -> page.replace("§", "")).toList();
         ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
         BookMeta meta = (BookMeta) book.getItemMeta();
         meta.setTitle(UiText.strip(text.plain("lawbook.title")));

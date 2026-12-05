@@ -157,6 +157,19 @@ class LawLecternTest {
         assertTrue(pages(book(b)).stream().anyMatch(p -> p.contains("No stealing")));
     }
 
+    /** Legacy colour codes in a law are shown as typed text, never as formatting. */
+    @Test void sectionSignsInLawTextNeverReachTheBook() {
+        Block b = lecternAt(10, 64, 10);
+        setLectern(b);
+        assertTrue(laws.enact(LEADER, "\u00a7cRed rule", "Obey \u00a7k\u00a74this\u00a7r.", 0, 0).ok());
+        lectern.refresh();
+        List<String> pages = pages(book(b));
+        assertTrue(pages.stream().anyMatch(p -> p.contains("Red rule")), pages.toString());
+        for (String page : pages) {
+            assertFalse(page.contains("\u00a7"), page);
+        }
+    }
+
     @Test void theBookFollowsTheLawFromPendingToInForce() {
         Block b = lecternAt(10, 64, 10);
         setLectern(b);
