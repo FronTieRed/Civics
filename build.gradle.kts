@@ -16,16 +16,19 @@ repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://repo.opencollab.dev/main/")
+    maven("https://repo.codemc.io/repository/creatorfromhell/")
 }
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.273-stable")
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
     compileOnly("net.luckperms:api:5.5")
+    compileOnly("net.milkbowl.vault:VaultUnlockedAPI:2.20")
 
     testImplementation("io.papermc.paper:paper-api:26.3.build.273-stable")
     testImplementation("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
     testImplementation("net.luckperms:api:5.5")
+    testImplementation("net.milkbowl.vault:VaultUnlockedAPI:2.20")
     testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.130.1")
     testImplementation("org.xerial:sqlite-jdbc:3.49.1.0")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
