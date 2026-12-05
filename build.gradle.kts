@@ -28,7 +28,7 @@ dependencies {
     testImplementation("net.luckperms:api:5.5")
     testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.130.1")
     testImplementation("org.xerial:sqlite-jdbc:3.49.1.0")
-    testImplementation(platform("org.junit:junit-bom:5.12.2"))
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
