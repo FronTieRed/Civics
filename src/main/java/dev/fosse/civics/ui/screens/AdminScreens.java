@@ -8,6 +8,7 @@ import dev.fosse.civics.core.election.ElectionPhase;
 import dev.fosse.civics.core.money.Ledger;
 import dev.fosse.civics.ui.Button;
 import dev.fosse.civics.ui.Field;
+import dev.fosse.civics.ui.Screen;
 import dev.fosse.civics.ui.Screen.ConfirmScreen;
 import dev.fosse.civics.ui.Screen.InputScreen;
 import dev.fosse.civics.ui.Screen.ListScreen;
@@ -162,12 +163,15 @@ public final class AdminScreens {
 
     /** The Treasury first, then every known player. */
     public static ListScreen adjustTargets(Ctx ctx, Player p) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
         List<Button> b = new ArrayList<>();
         b.add(Button.of(ctx.plain("screen.admin.adjust-treasury"), Material.GOLD_BLOCK,
             () -> ctx.open(p, adjustInput(ctx, p, Ledger.TREASURY))));
         for (UUID u : ctx.directory().all()) {
             b.add(Button.of(ctx.plain("screen.pick.player", u.toString()), Material.PLAYER_HEAD,
-                () -> ctx.open(p, adjustInput(ctx, p, u.toString()))));
+                () -> ctx.open(p, adjustInput(ctx, p, Ledger.account(u)))));
         }
         return new ListScreen(ctx.plain("screen.admin.adjust"), ctx.plain("screen.admin.adjust-body"), b,
             () -> ctx.open(p, screen(ctx, p)));
@@ -179,8 +183,11 @@ public final class AdminScreens {
     }
 
     /** Add or remove, the amount and the reason. The title shows the current balance (admins may read it, E§3). */
-    public static InputScreen adjustInput(Ctx ctx, Player p, String account) {
-        long balance = ctx.economy() ? ctx.money().ledger().balance(account) : 0;
+    public static Screen adjustInput(Ctx ctx, Player p, String account) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
+        long balance = ctx.money().ledger().balance(account);
         List<Field> fields = List.of(
             new Field.ChoiceField(ctx.plain("screen.admin.adjust-direction"),
                 List.of(ctx.plain("screen.admin.adjust-add"), ctx.plain("screen.admin.adjust-remove")), 0),
@@ -205,14 +212,15 @@ public final class AdminScreens {
 
     /** DISPUTED bank actions, oldest first (E§4.3). */
     public static ListScreen disputedList(Ctx ctx, Player p) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
         List<Button> b = new ArrayList<>();
-        if (ctx.economy()) {
-            for (JournalEntry e : ctx.money().bank().disputed()) {
-                b.add(Button.of(ctx.plain("screen.admin.disputed-entry", String.valueOf(e.id()), e.player().toString(),
-                    "withdraw".equals(e.kind()) ? ctx.plain("screen.admin.kind-withdraw")
-                        : ctx.plain("screen.admin.kind-deposit"), String.valueOf(e.diamonds())), Material.PAPER,
-                    () -> ctx.open(p, disputedChoice(ctx, p, e))));
-            }
+        for (JournalEntry e : ctx.money().bank().disputed()) {
+            b.add(Button.of(ctx.plain("screen.admin.disputed-entry", String.valueOf(e.id()), e.player().toString(),
+                "withdraw".equals(e.kind()) ? ctx.plain("screen.admin.kind-withdraw")
+                    : ctx.plain("screen.admin.kind-deposit"), String.valueOf(e.diamonds())), Material.PAPER,
+                () -> ctx.open(p, disputedChoice(ctx, p, e))));
         }
         String body = b.isEmpty() ? ctx.plain("screen.admin.disputed-none") : ctx.plain("screen.admin.disputed-body");
         return new ListScreen(ctx.plain("screen.admin.disputed"), body, b, () -> ctx.open(p, screen(ctx, p)));

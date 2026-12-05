@@ -476,6 +476,7 @@ bank:
   bad-amount: '<red>Enter a whole number of diamonds of at least 1.'
   recovery-pending: '<red>An interrupted bank action of yours is still open. It is settled when you next log in.'
   go-to-bank: '<red>Go to a bank to deposit or withdraw.'
+  fee-changed: '<yellow>The bank fee or rate changed since you opened this. Check the new amounts and confirm again.'
   check-balance: '<yellow>Something went wrong with your bank action. Check your balance and your diamonds.'
   recovered-completed: '<green>Your interrupted bank action #<0> (<1> diamonds) has been completed.'
   recovered-voided: '<yellow>Your interrupted bank action #<0> (<1> diamonds) did not finish and was cancelled. Nothing changed.'

@@ -6,6 +6,7 @@ import dev.fosse.civics.core.bank.InventoryPort;
 import dev.fosse.civics.core.money.Ledger;
 import dev.fosse.civics.ui.Button;
 import dev.fosse.civics.ui.Field;
+import dev.fosse.civics.ui.Screen;
 import dev.fosse.civics.ui.Screen.ConfirmScreen;
 import dev.fosse.civics.ui.Screen.InputScreen;
 import dev.fosse.civics.ui.Screen.ListScreen;
@@ -125,7 +126,10 @@ public final class BankScreens {
             v -> ctx.open(p, depositConfirm(ctx, p, (Integer) v.get(0))), () -> open(ctx, p)));
     }
 
-    public static ConfirmScreen depositConfirm(Ctx ctx, Player p, int diamonds) {
+    public static Screen depositConfirm(Ctx ctx, Player p, int diamonds) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
         long units = Math.multiplyExact(diamonds, ctx.money().bank().rate());
         return ctx.confirm(ctx.plain("screen.bank.deposit"),
             ctx.plain("screen.bank.deposit-confirm", String.valueOf(diamonds), ctx.amount(units)),
@@ -167,13 +171,27 @@ public final class BankScreens {
         return lo;
     }
 
-    /** Shows the diamonds, the units, the fee and the total of the period in force now. */
-    public static ConfirmScreen withdrawConfirm(Ctx ctx, Player p, int diamonds) {
+    /**
+     * Shows the diamonds, the units, the fee and the total of the period in force now. At Yes the quote is taken
+     * again: if the fee (or rate) changed meanwhile, nothing is withdrawn and the Confirm re-opens with the new
+     * figures, so the player never pays a fee they were not shown (E§4.4).
+     */
+    public static Screen withdrawConfirm(Ctx ctx, Player p, int diamonds) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
         Quote q = ctx.money().bank().quoteWithdraw(diamonds);
         return ctx.confirm(ctx.plain("screen.bank.withdraw"),
             ctx.plain("screen.bank.withdraw-confirm", String.valueOf(diamonds), ctx.amount(q.units()),
                 ctx.amount(q.fee()), ctx.amount(q.total())),
-            () -> bankAction(ctx, p, (m, inv) -> m.bank().withdraw(p.getUniqueId(), inv, diamonds)),
+            () -> {
+                if (ctx.economy() && !ctx.money().bank().quoteWithdraw(diamonds).equals(q)) {
+                    ctx.tell(p, "bank.fee-changed");
+                    ctx.open(p, withdrawConfirm(ctx, p, diamonds));
+                    return;
+                }
+                bankAction(ctx, p, (m, inv) -> m.bank().withdraw(p.getUniqueId(), inv, diamonds));
+            },
             () -> open(ctx, p));
     }
 
@@ -213,6 +231,9 @@ public final class BankScreens {
 
     /** Everyone who has ever joined, except the payer. */
     public static ListScreen payPicker(Ctx ctx, Player p) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
         List<Button> b = new ArrayList<>();
         for (UUID u : ctx.directory().all()) {
             if (u.equals(p.getUniqueId())) {
@@ -248,10 +269,18 @@ public final class BankScreens {
             () -> ctx.open(p, payPicker(ctx, p)));
     }
 
-    /** Runs a confirmed money action if the economy is still on, tells the outcome and re-opens the bank. */
+    /**
+     * Runs a confirmed money action if the economy is still on and no bank action is pending (as the greyed
+     * buttons say), tells the outcome and re-opens the bank.
+     */
     private static void moneyAction(Ctx ctx, Player p, Supplier<Outcome> call) {
         if (!ctx.economy()) {
             MainMenu.open(ctx, p);
+            return;
+        }
+        if (ctx.money().bank().hasPending(p.getUniqueId())) {
+            ctx.tell(p, "bank.recovery-pending");
+            open(ctx, p);
             return;
         }
         ctx.act(p, call, () -> screen(ctx, p));

@@ -10,9 +10,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 
 /**
- * Java entry for a large amount range (E§9): one chest with −100 · −10 · −1 · value · +1 · +10 · +100 on the
- * middle row, then Cancel, OK and (for an "everything" field) All. Every change is clamped to the field's range
- * and every button is one click.
+ * Java entry for a large amount range, and for any "everything" field whatever its range (E§9: Deposit and
+ * Withdraw offer All): one chest with −100 · −10 · −1 · value · +1 · +10 · +100 on the middle row, then Cancel,
+ * OK and (for an "everything" field) All. Every change is clamped to the field's range and every button is one
+ * click.
  */
 final class AmountPicker {
     /** Steps of the − / + buttons, as multiples of the field's step, in slot order. */

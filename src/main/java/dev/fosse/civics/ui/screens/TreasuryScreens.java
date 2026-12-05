@@ -10,6 +10,7 @@ import dev.fosse.civics.core.tax.TaxService;
 import dev.fosse.civics.core.time.Durations;
 import dev.fosse.civics.ui.Button;
 import dev.fosse.civics.ui.Field;
+import dev.fosse.civics.ui.Screen;
 import dev.fosse.civics.ui.Screen.ConfirmScreen;
 import dev.fosse.civics.ui.Screen.InputScreen;
 import dev.fosse.civics.ui.Screen.ListScreen;
@@ -88,7 +89,10 @@ public final class TreasuryScreens {
     // ---------------------------------------------------------------- taxes and salaries
 
     /** Flat tax, wealth tax and bank fee, each bounded by its Charter cap. Percentages are in basis points. */
-    public static InputScreen taxInput(Ctx ctx, Player p) {
+    public static Screen taxInput(Ctx ctx, Player p) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
         Settings.Economy e = ctx.settings().get().economy();
         TaxRates now = base(ctx);
         List<Field> fields = List.of(
@@ -114,7 +118,10 @@ public final class TreasuryScreens {
     }
 
     /** One salary per office (Leader, Judge, Police), each bounded by the Charter cap. */
-    public static InputScreen salaryInput(Ctx ctx, Player p) {
+    public static Screen salaryInput(Ctx ctx, Player p) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
         int max = BankScreens.cap(ctx.settings().get().economy().maxSalary());
         TaxRates now = base(ctx);
         List<Field> fields = new ArrayList<>();
@@ -144,6 +151,9 @@ public final class TreasuryScreens {
 
     /** Every known player; the Leader only when the Charter allows a self-grant. */
     public static ListScreen grantPicker(Ctx ctx, Player p) {
+        if (!ctx.economy()) {
+            return MainMenu.screen(ctx, p);
+        }
         boolean self = ctx.settings().get().economy().leaderSelfGrant();
         List<Button> b = new ArrayList<>();
         for (UUID u : ctx.directory().all()) {

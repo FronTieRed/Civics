@@ -58,6 +58,10 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -874,11 +878,74 @@ class ScreensTest {
         Screen confirm = submit(open("Bank & money", "Deposit"), List.of(3));
         inventory.failOnce(3); // removeDiamonds throws in-process; the bank settles it and rethrows
         chat();
-        yes(confirm);
+        List<LogRecord> logged = new ArrayList<>();
+        Handler capture = new Handler() {
+            @Override public void publish(LogRecord r) { logged.add(r); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        };
+        Logger log = server.getLogger();
+        boolean parents = log.getUseParentHandlers();
+        Handler[] others = log.getHandlers();
+        for (Handler h : others) {
+            log.removeHandler(h);
+        }
+        log.setUseParentHandlers(false);
+        log.addHandler(capture);
+        try {
+            yes(confirm);
+        } finally {
+            log.removeHandler(capture);
+            for (Handler h : others) {
+                log.addHandler(h);
+            }
+            log.setUseParentHandlers(parents);
+        }
         List<String> lines = chat();
         assertTrue(lines.stream().anyMatch(m -> m.contains("Check your balance")), lines.toString());
         assertTrue(lines.stream().noneMatch(m -> m.contains("deposited")), lines.toString());
         assertTrue(ledger.audit().ok());
+        assertEquals(1, logged.size());
+        assertEquals(Level.WARNING, logged.get(0).getLevel());
+        assertInstanceOf(IllegalStateException.class, logged.get(0).getThrown(), "the failure is logged, not lost");
+    }
+
+    @Test void withdrawFeeChangedBeforeConfirmIsQuotedAgain() {      // E§4.4
+        economy();
+        setFeeBp(1000);
+        fund(ME, 100);
+        Screen confirm = submit(open("Bank & money", "Withdraw"), List.of(5));
+        assertTrue(body(confirm).contains("fee of 5 Credits"), body(confirm));
+        setFeeBp(500); // the fee changes while the Confirm is open
+        chat();
+        Screen again = yes(confirm);
+        assertEquals(100, bal(ME), "nothing withdrawn at a fee the player was not shown");
+        assertEquals(0, inventory.plainDiamonds());
+        assertTrue(chat().stream().anyMatch(m -> m.contains("fee or rate changed")));
+        assertInstanceOf(ConfirmScreen.class, again);
+        assertTrue(body(again).contains("fee of 2 Credits") && body(again).contains("52 Credits"), body(again));
+        yes(again);
+        assertEquals(48, bal(ME));
+        assertEquals(5, inventory.plainDiamonds());
+    }
+
+    @Test void payAndRepayConfirmsAreRefusedWhileABankActionIsPending() {
+        economy();
+        fund(ME, 50);
+        debts.add(ME, "TAX_FLAT", "p0", 30);
+        Screen pay = submit(click(open("Bank & money", "Pay"), "Bob"), List.of(10));
+        Screen repay = submit(click(open("Bank & money", "My debt"), "Repay"), List.of(10));
+        inventory.set(10);
+        inventory.failAfter(3);
+        assertThrows(FakeInventory.SimulatedCrash.class, () -> bank.deposit(ME, inventory, 2));
+        inventory.crash();
+        chat();
+        yes(pay);
+        yes(repay);
+        assertEquals(50, bal(ME));
+        assertEquals(0, bal(B));
+        assertEquals(30, debts.owed(ME));
+        assertEquals(2, chat().stream().filter(m -> m.contains("next log")).count());
     }
 
     @Test void balanceIsPrivateAndShownOnlyToTheOwner() {
@@ -1060,5 +1127,16 @@ class ScreensTest {
     @Test void moneyScreenWithoutTheBundleGoesBackToTheMainMenu() {
         Screen s = BankScreens.screen(ctx, player);
         assertEquals(labels(main()), labels(s));
+        // Builders that commands open directly are guarded too.
+        citizens(ME);
+        makeLeader(ME);
+        grantAdmin();
+        for (Screen direct : List.of(BankScreens.payPicker(ctx, player), BankScreens.debtScreen(ctx, player),
+                BankScreens.depositConfirm(ctx, player, 1), BankScreens.withdrawConfirm(ctx, player, 1),
+                TreasuryScreens.taxInput(ctx, player), TreasuryScreens.salaryInput(ctx, player),
+                TreasuryScreens.grantPicker(ctx, player), AdminScreens.adjustTargets(ctx, player),
+                AdminScreens.adjustInput(ctx, player, B.toString()), AdminScreens.disputedList(ctx, player))) {
+            assertEquals(labels(main()), labels(direct));
+        }
     }
 }

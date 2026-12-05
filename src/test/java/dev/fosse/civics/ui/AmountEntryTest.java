@@ -201,4 +201,28 @@ class AmountEntryTest {
             MockBukkit.unmock();
         }
     }
+
+    @Test void everythingFieldUsesThePickerOnJavaWhateverItsRange() {
+        ServerMock server = MockBukkit.mock();
+        try {
+            PlayerMock player = server.addPlayer();
+            Plugin plugin = MockBukkit.createMockPlugin();
+            ChestRenderer chest = new ChestRenderer(plugin, TestText.messages(),
+                new ChatPrompt(plugin, TestText.messages(), Settings::defaults));
+            List<List<Object>> submitted = new ArrayList<>();
+            NumberField deposit = new NumberField("Diamonds", 1, 64, 1, 1, true);
+            assertFalse(AmountParser.typed(deposit), "a small range");
+            chest.show(player, new InputScreen("Deposit", List.of(deposit), submitted::add, () -> {}));
+            Inventory top = player.getOpenInventory().getTopInventory();
+            assertTrue(labels(top).contains("All"), labels(top).toString());
+            for (String label : List.of("All", "OK")) {
+                new PlayerSimulation(player).simulateInventoryClick(player.getOpenInventory(), ClickType.LEFT,
+                    slot(top, label));
+                server.getScheduler().performOneTick();
+            }
+            assertEquals(List.of(List.of(64)), submitted, "deposit everything in two clicks");
+        } finally {
+            MockBukkit.unmock();
+        }
+    }
 }

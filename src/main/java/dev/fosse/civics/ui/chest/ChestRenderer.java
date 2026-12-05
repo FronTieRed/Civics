@@ -166,7 +166,7 @@ public final class ChestRenderer implements Renderer, Listener {
                 prompt.ask(player, f, answer::accept, cancel);
             }
             case NumberField f -> {
-                if (AmountParser.typed(f)) {
+                if (AmountParser.typed(f) || f.all()) { // "All" is one click on Java (E§9)
                     AmountPicker.open(player, f, text, answer, cancel);
                 } else {
                     openNumber(player, f, answer, cancel);
