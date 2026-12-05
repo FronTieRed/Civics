@@ -2,6 +2,7 @@ package dev.fosse.civics.core.election;
 
 import static dev.fosse.civics.core.election.ElectionPhase.IDLE_NO_CANDIDATES;
 import static dev.fosse.civics.core.election.ElectionPhase.NOMINATIONS;
+import static dev.fosse.civics.core.election.ElectionPhase.RECALL_VOTE;
 import static dev.fosse.civics.core.election.ElectionPhase.RUNOFF;
 import static dev.fosse.civics.core.election.ElectionPhase.TERM;
 import static dev.fosse.civics.core.election.ElectionPhase.VOTING;
@@ -10,16 +11,18 @@ import static dev.fosse.civics.core.election.ElectionPhase.VOTING_EXTENDED;
 import dev.fosse.civics.core.Outcome;
 import dev.fosse.civics.core.Settings;
 import dev.fosse.civics.core.citizen.CitizenshipService;
+import dev.fosse.civics.core.election.ElectionStore.Petition;
+import dev.fosse.civics.core.election.ElectionStore.Row;
 import dev.fosse.civics.core.notify.Notifier;
 import dev.fosse.civics.core.notify.RecordType;
 import dev.fosse.civics.core.office.OfficeService;
 import dev.fosse.civics.core.player.PlayerDirectory;
+import dev.fosse.civics.core.time.Durations;
 import dev.fosse.civics.storage.Database;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -33,43 +36,73 @@ import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 
 /**
- * The deadline-driven election cycle (spec section 4.1, G1-G8).
+ * The deadline-driven election cycle (spec section 4.1, G1-G8) and mid-term changes: resignation,
+ * recall, absence and leaving citizenship (G5, G6).
  *
  * <p>Storage: each election is one {@code elections} row. The row of the current cycle step has its
- * {@link ElectionPhase} name in {@code phase}; a superseded row has {@value #CLOSED}. A decided row stays
+ * {@link ElectionPhase} name in {@code phase}; a superseded row has {@code CLOSED}. A decided row stays
  * current in {@code TERM} (deadline = term end) and an undecided one in {@code IDLE_NO_CANDIDATES}
  * (deadline = reopen time) until the next nominations open in a new row with a fresh roll. No current row
  * means {@code NONE}. Ballots are secret: {@code votes_cast} says who voted, {@code tallies} counts per
  * choice, nothing links the two (spec section 3.3).
+ *
+ * <p>A recall vote is a separate row of kind {@code RECALL} in {@code RECALL_VOTE}, opened on top of the
+ * TERM row (which keeps its term end); the Leader is its only candidate and the choices are YES / NO. When
+ * the recall fails the recall row closes and the TERM row is current again. Every vacancy during TERM,
+ * RECALL_VOTE or IDLE closes those rows and opens nominations at once; a vacancy while an election is
+ * already running only empties the office.
  */
 public final class ElectionService {
     public static final String YES = "YES";
     public static final String NO = "NO";
     static final String KIND_LEADER = "LEADER";
-    static final String CLOSED = "CLOSED";
+    static final String KIND_RECALL = "RECALL";
+    static final String CLOSED = ElectionStore.CLOSED;
     static final String OUTCOME_NO_CANDIDATES = "NO_CANDIDATES";
     static final String OUTCOME_NO_VOTES = "NO_VOTES";
     static final String OUTCOME_REJECTED = "REJECTED";
+    static final String OUTCOME_RECALLED = "RECALLED";
+    static final String OUTCOME_NOT_RECALLED = "NOT_RECALLED";
+    static final String OUTCOME_RECALL_CANCELLED = "RECALL_CANCELLED";
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z");
 
-    /** A closed election: {@code outcome} is the winner's UUID string or a NO_CANDIDATES/NO_VOTES/REJECTED reason. */
+    /**
+     * A closed election or recall vote. {@code outcome} is the winner's UUID string, a NO_CANDIDATES /
+     * NO_VOTES / REJECTED reason, or for a recall vote RECALLED / NOT_RECALLED / RECALL_CANCELLED.
+     */
     public record Result(long id, Instant closedAt, String outcome, Map<String, Integer> totals) {
         public Result {
             totals = Collections.unmodifiableMap(new LinkedHashMap<>(totals));
         }
     }
 
-    private record Row(long id, String kind, ElectionPhase phase, int round, Instant deadline) {}
+    /**
+     * The newest recall petition. Signatures are public (G5), listed in signing order.
+     *
+     * @param open whether it can still be signed; false when there is none or it has closed
+     * @param needed signatures that open a recall vote, at the current number of eligible citizens
+     */
+    public record PetitionView(boolean open, List<UUID> signers, int needed) {
+        public PetitionView {
+            signers = List.copyOf(signers);
+        }
+    }
+
+    private enum Vacancy { RESIGNED, ABSENT, LEFT, RECALLED }
+
+    private enum StepKind { DEADLINE, TERM_END, ABSENT }
+
+    private record Step(StepKind kind, Instant at) {}
 
     private final Database db;
     private final Clock clock;
     private final Settings settings;
     private final CitizenshipService citizenship;
     private final OfficeService offices;
-    @SuppressWarnings("unused") // Task 9: absence rule
     private final PlayerDirectory directory;
     private final Notifier notifier;
     private final RandomGenerator random;
+    private final ElectionStore store = new ElectionStore();
 
     public ElectionService(Database db, Clock clock, Settings settings, CitizenshipService citizenship,
                            OfficeService offices, PlayerDirectory directory, Notifier notifier,
@@ -83,14 +116,15 @@ public final class ElectionService {
         this.notifier = notifier;
         this.random = random;
         citizenship.addBlocker(this::blockLeave);
+        citizenship.onLeave(this::onCitizenLeft);
     }
 
-    // ---------------------------------------------------------------- actions
+    // ---------------------------------------------------------------- election actions
 
     /** Opens the very first nominations. Only possible while no election exists. */
     public Outcome openFirst(UUID admin) {
         return db.tx(c -> {
-            if (current(c).isPresent()) {
+            if (store.current(c).isPresent()) {
                 return Outcome.fail("election.already-started");
             }
             long id = openNominations(c, clock.instant());
@@ -102,7 +136,7 @@ public final class ElectionService {
     public Outcome stand(UUID player, String statement) {
         processDue();
         return db.tx(c -> {
-            Optional<Row> cur = current(c);
+            Optional<Row> cur = store.current(c);
             if (cur.isEmpty() || cur.get().phase() != NOMINATIONS) {
                 return Outcome.fail("election.not-nominations");
             }
@@ -117,17 +151,10 @@ public final class ElectionService {
                 return Outcome.fail("election.statement-too-long", String.valueOf(settings.statementMax()));
             }
             long id = cur.get().id();
-            if (isStanding(c, id, player)) {
+            if (store.isStanding(c, id, player)) {
                 return Outcome.fail("election.already-candidate");
             }
-            try (PreparedStatement ps = c.prepareStatement(
-                    "INSERT INTO candidates(election_id, uuid, statement, withdrawn) VALUES(?, ?, ?, 0) "
-                        + "ON CONFLICT(election_id, uuid) DO UPDATE SET statement = excluded.statement, withdrawn = 0")) {
-                ps.setLong(1, id);
-                ps.setString(2, player.toString());
-                ps.setString(3, text);
-                ps.executeUpdate();
-            }
+            store.stand(c, id, player, text);
             return Outcome.ok("election.standing");
         });
     }
@@ -135,61 +162,126 @@ public final class ElectionService {
     public Outcome withdraw(UUID player) {
         processDue();
         return db.tx(c -> {
-            Optional<Row> cur = current(c);
+            Optional<Row> cur = store.current(c);
             if (cur.isEmpty() || cur.get().phase() != NOMINATIONS) {
                 return Outcome.fail("election.withdraw-closed");
             }
             long id = cur.get().id();
-            if (!isStanding(c, id, player)) {
+            if (!store.isStanding(c, id, player)) {
                 return Outcome.fail("election.not-candidate");
             }
-            try (PreparedStatement ps = c.prepareStatement(
-                    "UPDATE candidates SET withdrawn = 1 WHERE election_id = ? AND uuid = ?")) {
-                ps.setLong(1, id);
-                ps.setString(2, player.toString());
-                ps.executeUpdate();
-            }
+            store.withdraw(c, id, player);
             return Outcome.ok("election.withdrawn");
         });
     }
 
-    /** Casts a secret ballot. {@code choice} is a candidate UUID string, or YES / NO in a confirmation vote. */
+    /** Casts a secret ballot. {@code choice} is a candidate UUID string, or YES / NO in a confirmation or recall vote. */
     public Outcome vote(UUID voter, String choice) {
         processDue();
         return db.tx(c -> {
-            Optional<Row> cur = current(c);
+            Optional<Row> cur = store.current(c);
             if (cur.isEmpty() || !cur.get().phase().isVoting()) {
                 return Outcome.fail("election.not-voting");
             }
             Row r = cur.get();
-            if (!onRoll(c, r.id(), voter)) {
+            if (!store.onRoll(c, r.id(), voter)) {
                 return Outcome.fail("election.not-on-roll");
             }
             if (!citizenship.isCitizen(voter)) {
                 return Outcome.fail("citizen.not");
             }
-            if (hasVoted(c, r, voter)) {
+            if (store.hasVoted(c, r.id(), r.round(), voter)) {
                 return Outcome.fail("election.already-voted");
             }
             if (choice == null || !choices(c, r).contains(choice)) {
                 return Outcome.fail("election.invalid-choice");
             }
-            try (PreparedStatement ps = c.prepareStatement(
-                    "INSERT INTO votes_cast(election_id, round, voter) VALUES(?, ?, ?)")) {
-                ps.setLong(1, r.id());
-                ps.setInt(2, r.round());
-                ps.setString(3, voter.toString());
-                ps.executeUpdate();
-            }
-            try (PreparedStatement ps = c.prepareStatement(
-                    "INSERT INTO tallies(election_id, round, choice, count) VALUES(?, ?, ?, 1) "
-                        + "ON CONFLICT(election_id, round, choice) DO UPDATE SET count = count + 1")) {
-                ps.setLong(1, r.id());
-                ps.setInt(2, r.round());
-                ps.setString(3, choice);
-                ps.executeUpdate();
-            }
+            store.castVote(c, r.id(), r.round(), voter, choice);
             return Outcome.ok("election.voted");
+        });
+    }
+
+    // ---------------------------------------------------------------- mid-term actions (G5, G6)
+
+    /** The Leader steps down; nominations open at once (or the running election simply continues). */
+    public Outcome resign(UUID player) {
+        processDue();
+        return db.tx(c -> {
+            if (!offices.leader().filter(player::equals).isPresent()) {
+                return Outcome.fail("office.not-leader");
+            }
+            vacate(c, clock.instant(), player, Vacancy.RESIGNED);
+            return Outcome.ok("election.resigned");
+        });
+    }
+
+    /** Starts a recall petition; the starter's own signature is the first one. TERM only. */
+    public Outcome startPetition(UUID player) {
+        processDue();
+        return db.tx(c -> {
+            Optional<UUID> leader = termLeader(c);
+            if (leader.isEmpty()) {
+                return Outcome.fail("election.petition-closed");
+            }
+            Optional<Outcome> refused = refuseSigner(leader.get(), player);
+            if (refused.isPresent()) {
+                return refused.get();
+            }
+            Instant now = clock.instant();
+            Optional<Instant> cooldown = store.recallCooldownUntil(c);
+            if (cooldown.isPresent() && now.isBefore(cooldown.get())) {
+                return Outcome.fail("election.recall-cooldown",
+                    Durations.format(Duration.between(now, cooldown.get())));
+            }
+            if (store.openPetition(c).isPresent()) {
+                return Outcome.fail("election.petition-exists");
+            }
+            long petition = store.insertPetition(c, now);
+            store.sign(c, petition, player);
+            int needed = needed(leader.get());
+            notifier.record(RecordType.ELECTION, player, "election.petition-opened", String.valueOf(petition),
+                leader.get().toString());
+            notifier.announce("election.petition-announce", player.toString(), leader.get().toString(),
+                String.valueOf(needed));
+            openRecallIfReached(c, leader.get());
+            return Outcome.ok("election.petition-started", String.valueOf(needed));
+        });
+    }
+
+    /** Signs the open recall petition. TERM only. */
+    public Outcome signPetition(UUID player) {
+        processDue();
+        return db.tx(c -> {
+            Optional<UUID> leader = termLeader(c);
+            if (leader.isEmpty()) {
+                return Outcome.fail("election.petition-closed");
+            }
+            Optional<Petition> petition = store.openPetition(c);
+            if (petition.isEmpty()) {
+                return Outcome.fail("election.no-petition");
+            }
+            Optional<Outcome> refused = refuseSigner(leader.get(), player);
+            if (refused.isPresent()) {
+                return refused.get();
+            }
+            if (petition.get().signers().contains(player)) {
+                return Outcome.fail("election.already-signed");
+            }
+            store.sign(c, petition.get().id(), player);
+            int signatures = petition.get().signers().size() + 1;
+            int needed = needed(leader.get());
+            openRecallIfReached(c, leader.get());
+            return Outcome.ok("election.petition-signed", String.valueOf(signatures), String.valueOf(needed));
+        });
+    }
+
+    /** The newest petition (open or closed), or a closed empty view if there never was one. */
+    public PetitionView petition() {
+        return db.tx(c -> {
+            int needed = needed(offices.leader().orElse(null));
+            return store.latestPetition(c)
+                .map(p -> new PetitionView(p.open(), p.signers(), needed))
+                .orElseGet(() -> new PetitionView(false, List.of(), needed));
         });
     }
 
@@ -198,14 +290,15 @@ public final class ElectionService {
     /** Whether the player has voted in the current round. False outside voting. */
     public boolean hasVoted(UUID voter) {
         return db.tx(c -> {
-            Optional<Row> cur = current(c);
-            return cur.isPresent() && cur.get().phase().isVoting() && hasVoted(c, cur.get(), voter);
+            Optional<Row> cur = store.current(c);
+            return cur.isPresent() && cur.get().phase().isVoting()
+                && store.hasVoted(c, cur.get().id(), cur.get().round(), voter);
         });
     }
 
     public ElectionView view() {
         return db.tx(c -> {
-            Optional<Row> cur = current(c);
+            Optional<Row> cur = store.current(c);
             if (cur.isEmpty()) {
                 return new ElectionView(ElectionPhase.NONE, null, List.of(), false, 0, 0);
             }
@@ -214,32 +307,24 @@ public final class ElectionService {
             boolean confirmation = false;
             if (r.phase() == NOMINATIONS || r.phase().isVoting()) {
                 List<UUID> ballot = ballot(c, r);
-                Map<UUID, String> statements = statements(c, r.id());
+                Map<UUID, String> statements = store.statements(c, r.id());
                 for (UUID u : ballot) {
                     candidates.add(new ElectionView.Candidate(u, statements.getOrDefault(u, "")));
                 }
                 confirmation = r.phase().isVoting() && isConfirmation(r, ballot);
             }
-            return new ElectionView(r.phase(), r.deadline(), candidates, confirmation, rollSize(c, r.id()),
-                votesCast(c, r.id(), r.round()));
+            Instant deadline = r.phase() == RECALL_VOTE ? scheduled(c, r).at() : r.deadline();
+            return new ElectionView(r.phase(), deadline, candidates, confirmation, store.rollSize(c, r.id()),
+                store.votesCast(c, r.id(), r.round()));
         });
     }
 
-    /** Closed elections, newest first, with the totals of their final round. */
+    /** Closed elections and recall votes, newest first, with the totals of their final round. */
     public List<Result> results(int limit) {
         return db.tx(c -> {
             List<Result> out = new ArrayList<>();
-            try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT id, closed_at, outcome, round FROM elections WHERE closed_at IS NOT NULL "
-                        + "ORDER BY closed_at DESC, id DESC LIMIT ?")) {
-                ps.setInt(1, limit);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        long id = rs.getLong(1);
-                        out.add(new Result(id, Instant.ofEpochMilli(rs.getLong(2)), rs.getString(3),
-                            tallies(c, id, rs.getInt(4))));
-                    }
-                }
+            for (ElectionStore.Closed row : store.closed(c, limit)) {
+                out.add(new Result(row.id(), row.closedAt(), row.outcome(), store.tallies(c, row.id(), row.round())));
             }
             return out;
         });
@@ -248,9 +333,11 @@ public final class ElectionService {
     // ---------------------------------------------------------------- deadlines
 
     /**
-     * Applies every transition due at {@code clock.instant()}, one per transaction, in order. Each next
-     * deadline is based on the stored deadline, so after downtime the cycle is replayed exactly as if the
-     * server had been up (intermediate deadlines may already be past; the loop walks them).
+     * Applies every transition due at {@code clock.instant()}, one per transaction, in time order. Each
+     * next deadline is based on the instant of the transition that caused it, so after downtime the cycle
+     * is replayed exactly as if the server had been up (intermediate deadlines may already be past; the
+     * loop walks them). Besides the stored deadline, TERM and RECALL_VOTE also end when the Leader has
+     * been absent longer than {@code leaderAbsent}, and a recall vote ends when the term ends first.
      */
     public void processDue() {
         while (db.tx(this::stepIfDue)) {
@@ -259,55 +346,98 @@ public final class ElectionService {
     }
 
     private boolean stepIfDue(Connection c) throws SQLException {
-        Optional<Row> cur = current(c);
-        if (cur.isEmpty() || cur.get().deadline().isAfter(clock.instant())) {
+        Optional<Row> cur = store.current(c);
+        if (cur.isEmpty()) {
             return false;
         }
         Row r = cur.get();
-        switch (r.phase()) {
-            case NOMINATIONS -> closeNominations(c, r);
-            case VOTING, VOTING_EXTENDED, RUNOFF -> closeVoting(c, r);
-            case IDLE_NO_CANDIDATES, TERM -> {
-                // TERM end: the incumbent stays Leader until the next result (G1).
-                setPhase(c, r.id(), CLOSED);
-                openNominations(c, r.deadline());
-            }
-            default -> throw new IllegalStateException("No transition for election phase " + r.phase());
+        Step step = nextStep(c, r);
+        if (step.at().isAfter(clock.instant())) {
+            return false;
         }
-        Row next = current(c).orElseThrow(() -> new IllegalStateException("Election transition left no current row"));
-        if (!next.deadline().isAfter(r.deadline())) {
-            throw new IllegalStateException("Election deadline did not advance from " + r.deadline() + " ("
+        switch (step.kind()) {
+            case ABSENT -> vacate(c, step.at(), offices.leader().orElseThrow(), Vacancy.ABSENT);
+            case TERM_END -> {
+                // The term ends under a running recall vote: the vote is moot, the incumbent stays (G1).
+                cancelRecall(c, r, step.at());
+                Row term = store.current(c).orElseThrow();
+                endTerm(c, term, step.at());
+            }
+            case DEADLINE -> {
+                switch (r.phase()) {
+                    case NOMINATIONS -> closeNominations(c, r);
+                    case VOTING, VOTING_EXTENDED, RUNOFF -> closeVoting(c, r);
+                    case RECALL_VOTE -> closeRecall(c, r);
+                    case TERM -> endTerm(c, r, r.deadline());
+                    case IDLE_NO_CANDIDATES -> {
+                        store.close(c, r.id());
+                        openNominations(c, r.deadline());
+                    }
+                    default -> throw new IllegalStateException("No transition for election phase " + r.phase());
+                }
+            }
+        }
+        Row next = store.current(c).orElseThrow(() -> new IllegalStateException("Election transition left no current row"));
+        if (!nextStep(c, next).at().isAfter(step.at())) {
+            throw new IllegalStateException("Election deadline did not advance from " + step.at() + " ("
                 + r.phase() + " -> " + next.phase() + "); check the configured durations");
         }
         return true;
     }
 
-    private long openNominations(Connection c, Instant at) throws SQLException {
-        Instant deadline = at.plus(settings.nominations());
-        try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO elections(kind, phase, round, opened_at, deadline, extended, closed_at, outcome) "
-                    + "VALUES(?, ?, 1, ?, ?, 0, NULL, NULL)")) {
-            ps.setString(1, KIND_LEADER);
-            ps.setString(2, NOMINATIONS.name());
-            ps.setLong(3, at.toEpochMilli());
-            ps.setLong(4, deadline.toEpochMilli());
-            ps.executeUpdate();
-        }
-        long id;
-        try (PreparedStatement ps = c.prepareStatement("SELECT last_insert_rowid()");
-             ResultSet rs = ps.executeQuery()) {
-            rs.next();
-            id = rs.getLong(1);
-        }
-        // Roll fixed now. During catch-up nobody can have joined while the server was down, so the
-        // current eligible list is the list at {@code at}.
-        try (PreparedStatement ps = c.prepareStatement("INSERT INTO election_roll(election_id, voter) VALUES(?, ?)")) {
-            for (UUID voter : citizenship.eligible()) {
-                ps.setLong(1, id);
-                ps.setString(2, voter.toString());
-                ps.executeUpdate();
+    /** The earliest pending transition of the current row: its deadline, a term end under a recall vote, or absence. */
+    private Step nextStep(Connection c, Row r) throws SQLException {
+        Step step = scheduled(c, r);
+        if (r.phase() == TERM || r.phase() == RECALL_VOTE) {
+            Optional<Instant> absent = absentAt(r);
+            if (absent.isPresent() && !absent.get().isAfter(step.at())) {
+                step = new Step(StepKind.ABSENT, absent.get());
             }
         }
+        return step;
+    }
+
+    /** The row's deadline; for a recall vote, the term end instead when that comes first. */
+    private Step scheduled(Connection c, Row r) throws SQLException {
+        if (r.phase() == RECALL_VOTE) {
+            Row term = store.latestTerm(c)
+                .orElseThrow(() -> new IllegalStateException("Recall vote without a term"));
+            if (!term.deadline().isAfter(r.deadline())) {
+                return new Step(StepKind.TERM_END, term.deadline());
+            }
+        }
+        return new Step(StepKind.DEADLINE, r.deadline());
+    }
+
+    /**
+     * When the Leader counts as absent: just after {@code lastSeen + leaderAbsent} ("older than"), but not
+     * before the current TERM or recall vote began. A Leader never seen has no data and is never absent.
+     */
+    private Optional<Instant> absentAt(Row r) {
+        Optional<UUID> leader = offices.leader();
+        if (leader.isEmpty()) {
+            return Optional.empty();
+        }
+        return directory.lastSeen(leader.get()).map(seen -> {
+            Instant at = seen.plus(settings.leaderAbsent()).plusMillis(1);
+            Instant began = r.phase() == TERM && r.closedAt() != null ? r.closedAt() : r.openedAt();
+            return at.isBefore(began) ? began : at;
+        });
+    }
+
+    private void endTerm(Connection c, Row term, Instant at) throws SQLException {
+        // TERM end: the incumbent stays Leader until the next result (G1).
+        store.closePetitions(c);
+        store.close(c, term.id());
+        openNominations(c, at);
+    }
+
+    private long openNominations(Connection c, Instant at) throws SQLException {
+        Instant deadline = at.plus(settings.nominations());
+        long id = store.insert(c, KIND_LEADER, NOMINATIONS, at, deadline);
+        // Roll fixed now. During catch-up nobody can have joined while the server was down, so the
+        // current eligible list is the list at {@code at}.
+        store.addRoll(c, id, citizenship.eligible());
         notifier.announce("election.nominations-open", String.valueOf(id), when(deadline));
         return id;
     }
@@ -320,7 +450,7 @@ public final class ElectionService {
             return;
         }
         Instant deadline = at.plus(settings.voting());
-        update(c, r.id(), VOTING, r.round(), deadline);
+        store.update(c, r.id(), VOTING, r.round(), deadline);
         if (ballot.size() == 1) {
             notifier.announce("election.confirmation-open", String.valueOf(r.id()), ballot.get(0).toString(),
                 when(deadline));
@@ -332,23 +462,18 @@ public final class ElectionService {
 
     private void closeVoting(Connection c, Row r) throws SQLException {
         Instant at = r.deadline();
-        int votes = votesCast(c, r.id(), r.round());
-        int required = Math.min(settings.minTurnout(), rollSize(c, r.id()));
+        int votes = store.votesCast(c, r.id(), r.round());
+        int required = Math.min(settings.minTurnout(), store.rollSize(c, r.id()));
         if (r.phase() == VOTING && votes < required) {
             Instant deadline = at.plus(settings.turnoutExtension());
-            update(c, r.id(), VOTING_EXTENDED, r.round(), deadline);
-            try (PreparedStatement ps = c.prepareStatement("UPDATE elections SET extended = 1 WHERE id = ?")) {
-                ps.setLong(1, r.id());
-                ps.executeUpdate();
-            }
+            store.extend(c, r.id(), VOTING_EXTENDED, deadline);
             notifier.announce("election.voting-extended", String.valueOf(r.id()), String.valueOf(votes),
                 String.valueOf(required), when(deadline));
             return;
         }
         List<UUID> ballot = ballot(c, r);
-        List<String> choices = choices(c, r);
-        zeroFill(c, r, choices);
-        Map<String, Integer> totals = tallies(c, r.id(), r.round());
+        store.zeroFill(c, r.id(), r.round(), choices(c, r));
+        Map<String, Integer> totals = store.tallies(c, r.id(), r.round());
         if (votes == 0) {
             idle(c, r, at, OUTCOME_NO_VOTES, totals);
             return;
@@ -367,7 +492,7 @@ public final class ElectionService {
             elect(c, r, at, leaders.get(0), totals);
         } else if (r.phase() != RUNOFF) {
             Instant deadline = at.plus(settings.runoff());
-            update(c, r.id(), RUNOFF, r.round() + 1, deadline);
+            store.update(c, r.id(), RUNOFF, r.round() + 1, deadline);
             notifier.record(RecordType.ELECTION, null, "election.result-runoff", String.valueOf(r.id()),
                 totalsText(totals));
             notifier.announce("election.runoff-open", String.valueOf(r.id()), String.valueOf(leaders.size()),
@@ -384,7 +509,7 @@ public final class ElectionService {
             throws SQLException {
         Instant termEnds = at.plus(settings.term()); // G1: the term runs from taking office
         offices.installLeader(winner, termEnds);
-        finish(c, r.id(), TERM, termEnds, at, winner.toString());
+        store.finish(c, r.id(), TERM, termEnds, at, winner.toString());
         notifier.record(RecordType.ELECTION, null, "election.result-elected", String.valueOf(r.id()),
             winner.toString(), totalsText(totals));
         notifier.announce("election.elected", String.valueOf(r.id()), winner.toString(), when(termEnds));
@@ -393,7 +518,7 @@ public final class ElectionService {
     private void idle(Connection c, Row r, Instant at, String outcome, Map<String, Integer> totals)
             throws SQLException {
         Instant reopen = at.plus(settings.reopenAfterNoCandidates());
-        finish(c, r.id(), IDLE_NO_CANDIDATES, reopen, at, outcome);
+        store.finish(c, r.id(), IDLE_NO_CANDIDATES, reopen, at, outcome);
         String id = String.valueOf(r.id());
         switch (outcome) {
             case OUTCOME_NO_CANDIDATES -> {
@@ -412,93 +537,175 @@ public final class ElectionService {
         }
     }
 
+    // ---------------------------------------------------------------- recall (G5)
+
+    /** Opens the recall vote once the open petition has enough signatures. */
+    private void openRecallIfReached(Connection c, UUID leader) throws SQLException {
+        Optional<Petition> petition = store.openPetition(c);
+        if (petition.isEmpty() || petition.get().signers().size() < needed(leader)) {
+            return;
+        }
+        Instant now = clock.instant();
+        Instant deadline = now.plus(settings.voting());
+        long id = store.insert(c, KIND_RECALL, RECALL_VOTE, now, deadline);
+        store.stand(c, id, leader, "");
+        store.addRoll(c, id, eligibleExcept(leader)); // the Leader cannot vote on their own recall
+        store.closePetitions(c);
+        notifier.record(RecordType.ELECTION, null, "election.recall-petition-passed", String.valueOf(id),
+            leader.toString(), String.valueOf(petition.get().signers().size()));
+        notifier.announce("election.recall-open", String.valueOf(id), leader.toString(), when(deadline));
+    }
+
+    private void closeRecall(Connection c, Row r) throws SQLException {
+        Instant at = r.deadline();
+        String id = String.valueOf(r.id());
+        int votes = store.votesCast(c, r.id(), r.round());
+        int required = Math.min(settings.minTurnout(), store.rollSize(c, r.id()));
+        if (!r.extended() && votes < required) {
+            Instant deadline = at.plus(settings.turnoutExtension());
+            store.extend(c, r.id(), RECALL_VOTE, deadline);
+            notifier.announce("election.recall-extended", id, String.valueOf(votes), String.valueOf(required),
+                when(deadline));
+            return;
+        }
+        store.zeroFill(c, r.id(), r.round(), List.of(YES, NO));
+        Map<String, Integer> totals = store.tallies(c, r.id(), r.round());
+        UUID leader = store.standing(c, r.id()).get(0);
+        if (totals.get(YES) > totals.get(NO)) {   // a tie keeps the Leader
+            store.closeDecided(c, r.id(), at, OUTCOME_RECALLED);
+            notifier.record(RecordType.ELECTION, null, "election.result-recalled", id, leader.toString(),
+                totalsText(totals));
+            notifier.announce("election.recalled", id, leader.toString());
+            vacate(c, at, leader, Vacancy.RECALLED);
+        } else {
+            store.closeDecided(c, r.id(), at, OUTCOME_NOT_RECALLED);
+            Instant cooldown = at.plus(settings.recallCooldown());
+            store.setRecallCooldownUntil(c, cooldown);
+            notifier.record(RecordType.ELECTION, null, "election.result-not-recalled", id, leader.toString(),
+                totalsText(totals));
+            notifier.announce("election.recall-failed", id, leader.toString(), when(cooldown));
+        }
+    }
+
+    /** Ends a running recall vote without a decision (the term ended or the office fell vacant). */
+    private void cancelRecall(Connection c, Row r, Instant at) throws SQLException {
+        String id = String.valueOf(r.id());
+        store.zeroFill(c, r.id(), r.round(), List.of(YES, NO));
+        store.closeDecided(c, r.id(), at, OUTCOME_RECALL_CANCELLED);
+        notifier.record(RecordType.ELECTION, null, "election.result-recall-cancelled", id);
+        notifier.announce("election.recall-cancelled", id);
+    }
+
+    private int needed(UUID leader) {
+        int others = eligibleExcept(leader).size();
+        return Math.max(1, (int) Math.ceil(settings.recallThreshold() * others - 1e-9));
+    }
+
+    private List<UUID> eligibleExcept(UUID leader) {
+        return citizenship.eligible().stream().filter(u -> !u.equals(leader)).toList();
+    }
+
+    /** The Leader during TERM; empty in any other phase (petitions are refused outside TERM). */
+    private Optional<UUID> termLeader(Connection c) throws SQLException {
+        Optional<Row> cur = store.current(c);
+        if (cur.isEmpty() || cur.get().phase() != TERM) {
+            return Optional.empty();
+        }
+        return offices.leader();
+    }
+
+    private Optional<Outcome> refuseSigner(UUID leader, UUID player) {
+        if (!citizenship.isCitizen(player)) {
+            return Optional.of(Outcome.fail("citizen.not"));
+        }
+        if (leader.equals(player)) {
+            return Optional.of(Outcome.fail("election.petition-leader"));
+        }
+        if (citizenship.isAlt(player)) {
+            return Optional.of(Outcome.fail("election.petition-alt"));
+        }
+        return Optional.empty();
+    }
+
+    // ---------------------------------------------------------------- vacancy (G6)
+
+    /**
+     * Empties the Leader's office and closes any open petition. In TERM, RECALL_VOTE (the recall is
+     * cancelled unless it is what removed the Leader) or IDLE the current rows close and nominations open
+     * at {@code at}; while an election is already running it simply continues.
+     */
+    private void vacate(Connection c, Instant at, UUID leader, Vacancy reason) throws SQLException {
+        offices.vacateLeader();
+        store.closePetitions(c);
+        String who = leader.toString();
+        switch (reason) {
+            case RESIGNED -> {
+                notifier.record(RecordType.ELECTION, leader, "election.vacancy-resigned", who);
+                notifier.announce("election.leader-resigned", who);
+            }
+            case ABSENT -> {
+                notifier.record(RecordType.ELECTION, null, "election.vacancy-absent", who,
+                    Durations.format(settings.leaderAbsent()));
+                notifier.announce("election.leader-absent", who, Durations.format(settings.leaderAbsent()));
+            }
+            case LEFT -> {
+                notifier.record(RecordType.ELECTION, null, "election.vacancy-left", who);
+                notifier.announce("election.leader-left", who);
+            }
+            case RECALLED -> {
+                // recorded and announced by closeRecall
+            }
+        }
+        Optional<Row> cur = store.current(c);
+        if (cur.isPresent() && cur.get().phase() == RECALL_VOTE) {
+            cancelRecall(c, cur.get(), at);
+            cur = store.current(c);
+        }
+        if (cur.isPresent() && (cur.get().phase() == TERM || cur.get().phase() == IDLE_NO_CANDIDATES)) {
+            store.close(c, cur.get().id());
+            openNominations(c, at);
+        }
+    }
+
+    /** Runs inside the leave transaction: a Leader who leaves citizenship leaves office. */
+    private void onCitizenLeft(UUID player) {
+        db.run(c -> {
+            if (offices.leader().filter(player::equals).isPresent()) {
+                vacate(c, clock.instant(), player, Vacancy.LEFT);
+            }
+        });
+    }
+
     // ---------------------------------------------------------------- leave blocker (G7)
 
     private Optional<Outcome> blockLeave(UUID citizen) {
         return db.tx(c -> {
-            Optional<Row> cur = current(c);
-            if (cur.isPresent() && cur.get().phase().isContested() && isStanding(c, cur.get().id(), citizen)) {
+            Optional<Row> cur = store.current(c);
+            if (cur.isPresent() && cur.get().phase().isContested() && store.isStanding(c, cur.get().id(), citizen)) {
                 return Optional.of(Outcome.fail("election.candidate-cannot-leave"));
             }
             return Optional.<Outcome>empty();
         });
     }
 
-    // ---------------------------------------------------------------- storage helpers
-
-    private Optional<Row> current(Connection c) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "SELECT id, kind, phase, round, deadline FROM elections WHERE phase <> ? ORDER BY id DESC LIMIT 1")) {
-            ps.setString(1, CLOSED);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) {
-                    return Optional.empty();
-                }
-                return Optional.of(new Row(rs.getLong(1), rs.getString(2), ElectionPhase.valueOf(rs.getString(3)),
-                    rs.getInt(4), Instant.ofEpochMilli(rs.getLong(5))));
-            }
-        }
-    }
-
-    private void update(Connection c, long id, ElectionPhase phase, int round, Instant deadline) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "UPDATE elections SET phase = ?, round = ?, deadline = ? WHERE id = ?")) {
-            ps.setString(1, phase.name());
-            ps.setInt(2, round);
-            ps.setLong(3, deadline.toEpochMilli());
-            ps.setLong(4, id);
-            ps.executeUpdate();
-        }
-    }
-
-    private void finish(Connection c, long id, ElectionPhase phase, Instant deadline, Instant closedAt,
-                        String outcome) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "UPDATE elections SET phase = ?, deadline = ?, closed_at = ?, outcome = ? WHERE id = ?")) {
-            ps.setString(1, phase.name());
-            ps.setLong(2, deadline.toEpochMilli());
-            ps.setLong(3, closedAt.toEpochMilli());
-            ps.setString(4, outcome);
-            ps.setLong(5, id);
-            ps.executeUpdate();
-        }
-    }
-
-    private void setPhase(Connection c, long id, String phase) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("UPDATE elections SET phase = ? WHERE id = ?")) {
-            ps.setString(1, phase);
-            ps.setLong(2, id);
-            ps.executeUpdate();
-        }
-    }
-
-    /** Standing (not withdrawn) candidates in standing order. */
-    private List<UUID> standing(Connection c, long id) throws SQLException {
-        List<UUID> out = new ArrayList<>();
-        try (PreparedStatement ps = c.prepareStatement(
-                "SELECT uuid FROM candidates WHERE election_id = ? AND withdrawn = 0 ORDER BY rowid")) {
-            ps.setLong(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    out.add(UUID.fromString(rs.getString(1)));
-                }
-            }
-        }
-        return out;
-    }
+    // ---------------------------------------------------------------- ballot rules
 
     /** The candidates on the current round's ballot: round 1 everyone standing, runoff the round-1 leaders (G4). */
     private List<UUID> ballot(Connection c, Row r) throws SQLException {
-        List<UUID> all = standing(c, r.id());
+        List<UUID> all = store.standing(c, r.id());
         if (r.round() <= 1) {
             return all;
         }
-        Map<String, Integer> first = tallies(c, r.id(), 1);
+        Map<String, Integer> first = store.tallies(c, r.id(), 1);
         int max = all.stream().mapToInt(u -> first.getOrDefault(u.toString(), 0)).max().orElse(0);
         return all.stream().filter(u -> first.getOrDefault(u.toString(), 0) == max).toList();
     }
 
+    /** YES / NO votes: a single-candidate Leader election, and every recall vote. */
     private boolean isConfirmation(Row r, List<UUID> ballot) {
+        if (KIND_RECALL.equals(r.kind())) {
+            return true;
+        }
         return KIND_LEADER.equals(r.kind()) && r.round() == 1 && ballot.size() == 1;
     }
 
@@ -508,105 +715,6 @@ public final class ElectionService {
             return List.of(YES, NO);
         }
         return ballot.stream().map(UUID::toString).toList();
-    }
-
-    private Map<UUID, String> statements(Connection c, long id) throws SQLException {
-        Map<UUID, String> out = new LinkedHashMap<>();
-        try (PreparedStatement ps = c.prepareStatement("SELECT uuid, statement FROM candidates WHERE election_id = ?")) {
-            ps.setLong(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    out.put(UUID.fromString(rs.getString(1)), rs.getString(2));
-                }
-            }
-        }
-        return out;
-    }
-
-    private boolean isStanding(Connection c, long id, UUID player) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "SELECT 1 FROM candidates WHERE election_id = ? AND uuid = ? AND withdrawn = 0")) {
-            ps.setLong(1, id);
-            ps.setString(2, player.toString());
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
-            }
-        }
-    }
-
-    private boolean onRoll(Connection c, long id, UUID voter) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM election_roll WHERE election_id = ? AND voter = ?")) {
-            ps.setLong(1, id);
-            ps.setString(2, voter.toString());
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
-            }
-        }
-    }
-
-    private boolean hasVoted(Connection c, Row r, UUID voter) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "SELECT 1 FROM votes_cast WHERE election_id = ? AND round = ? AND voter = ?")) {
-            ps.setLong(1, r.id());
-            ps.setInt(2, r.round());
-            ps.setString(3, voter.toString());
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
-            }
-        }
-    }
-
-    private int rollSize(Connection c, long id) throws SQLException {
-        return count(c, "SELECT COUNT(*) FROM election_roll WHERE election_id = ?", id);
-    }
-
-    private int votesCast(Connection c, long id, int round) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "SELECT COUNT(*) FROM votes_cast WHERE election_id = ? AND round = ?")) {
-            ps.setLong(1, id);
-            ps.setInt(2, round);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getInt(1) : 0;
-            }
-        }
-    }
-
-    private int count(Connection c, String sql, long id) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getInt(1) : 0;
-            }
-        }
-    }
-
-    /** Ensures every choice of the closing round has a tally row, so totals list zero counts too. */
-    private void zeroFill(Connection c, Row r, List<String> choices) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "INSERT OR IGNORE INTO tallies(election_id, round, choice, count) VALUES(?, ?, ?, 0)")) {
-            for (String choice : choices) {
-                ps.setLong(1, r.id());
-                ps.setInt(2, r.round());
-                ps.setString(3, choice);
-                ps.executeUpdate();
-            }
-        }
-    }
-
-    /** Totals of one round, highest count first. */
-    private Map<String, Integer> tallies(Connection c, long id, int round) throws SQLException {
-        Map<String, Integer> out = new LinkedHashMap<>();
-        try (PreparedStatement ps = c.prepareStatement(
-                "SELECT choice, count FROM tallies WHERE election_id = ? AND round = ? ORDER BY count DESC, choice")) {
-            ps.setLong(1, id);
-            ps.setInt(2, round);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    out.put(rs.getString(1), rs.getInt(2));
-                }
-            }
-        }
-        return out;
     }
 
     private static String totalsText(Map<String, Integer> totals) {
