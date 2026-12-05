@@ -231,7 +231,7 @@ public final class CivicsCommand {
                     ctx.tell(p, "admin.not-paused");
                 }
             })))
-            .then(lit("reload").executes(players(this::reload)));
+            .then(lit("reload").executes(anyone((s, c) -> reload(s))));
     }
 
     // ---------------------------------------------------------------- executors
@@ -339,12 +339,12 @@ public final class CivicsCommand {
         }
     }
 
-    private void reload(Player p) {
+    private void reload(CommandSender s) {
         try {
             ctx.reload().run();
-            ctx.tell(p, "command.reloaded");
+            say(s, "command.reloaded");
         } catch (RuntimeException e) {
-            ctx.tell(p, "command.reload-failed", String.valueOf(e.getMessage()));
+            say(s, "command.reload-failed", String.valueOf(e.getMessage()));
         }
     }
 

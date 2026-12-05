@@ -633,7 +633,7 @@ class CivicsCommandTest {
             "civics election", "civics election stand", "civics election withdraw", "civics election vote",
             "civics election recall start", "civics election recall sign", "civics inbox", "civics gov",
             "civics gov resign", "civics gov law enact", "civics gov law repeal 1", "civics gov appoint police Alice",
-            "civics gov dismiss Alice", "civics admin pause", "civics admin resume", "civics admin reload",
+            "civics gov dismiss Alice", "civics admin pause", "civics admin resume",
             "civics admin set townhall", "civics admin election open", "civics admin alt Alice on")) {
             dispatch(console, line);
             List<String> out = console();
@@ -642,5 +642,13 @@ class CivicsCommandTest {
         }
         assertTrue(opened.isEmpty());
         assertEquals(0, reloads.get());
+    }
+
+    @Test void consoleMayReload() throws Exception {
+        dispatch(server.getConsoleSender(), "civics admin reload");
+        assertEquals(1, reloads.get());
+        List<String> out = console();
+        assertEquals(1, out.size(), out.toString());
+        assertTrue(out.get(0).contains("reloaded"), out.toString());
     }
 }
