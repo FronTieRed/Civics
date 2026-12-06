@@ -141,7 +141,7 @@ public final class PeriodCloser {
             for (Map.Entry<UUID, Office> holder : salaryOrder()) {
                 UUID who = holder.getKey();
                 if (activity.seconds(who, period) >= threshold && salaryVetoes.stream().noneMatch(v -> v.test(who))) {
-                    paySalary(c, who, holder.getValue(), period, rates.salary(holder.getValue()));
+                    paySalary(c, who, holder.getValue(), period, end, rates.salary(holder.getValue()));
                 }
             }
             setLastClosed(c, period);
@@ -175,7 +175,8 @@ public final class PeriodCloser {
         }
     }
 
-    private void paySalary(Connection c, UUID who, Office office, long period, long amount) throws SQLException {
+    private void paySalary(Connection c, UUID who, Office office, long period, Instant end, long amount)
+        throws SQLException {
         if (amount <= 0) {
             return;
         }
@@ -185,11 +186,12 @@ public final class PeriodCloser {
             return;
         }
         try (PreparedStatement ps = c.prepareStatement(
-            "INSERT INTO skipped_salaries(period, uuid, office, amount) VALUES(?, ?, ?, ?)")) {
+            "INSERT INTO skipped_salaries(period, uuid, office, amount, at) VALUES(?, ?, ?, ?, ?)")) {
             ps.setLong(1, period);
             ps.setString(2, who.toString());
             ps.setString(3, office.name());
             ps.setLong(4, amount);
+            ps.setLong(5, end.toEpochMilli());
             ps.executeUpdate();
         }
         notifier.tell(who, "tax.salary-skipped", Long.toString(amount), name);

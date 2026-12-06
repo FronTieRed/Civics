@@ -232,6 +232,8 @@ class PeriodCloserTest {
         assertEquals(10, bal(TREASURY));
         assertEquals(1, cnt("SELECT COUNT(*) FROM skipped_salaries WHERE period = 0 AND uuid = '" + L
             + "' AND office = 'LEADER' AND amount = 15"));
+        // dated at the close instant (the period's end), even though the period has no ledger rows
+        assertEquals(1, cnt("SELECT COUNT(*) FROM skipped_salaries WHERE at = " + tax.periodEnd(0).toEpochMilli()));
         assertEquals(1, tellsTo(L, "tax.salary-skipped").size());
         assertTrue(tellsTo(L, "tax.salary-paid").isEmpty());
 

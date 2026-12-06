@@ -120,8 +120,9 @@ class PublicLedgerTest {
         tick();
         ledger.transfer(TREASURY, acct(B), 8, GRANT, L, "grant");
         tick();
-        db.run(c -> exec(c, "INSERT INTO skipped_salaries(period, uuid, office, amount) VALUES(1, '" + C
-            + "', 'JUDGE', 6)"));
+        long skippedAt = clock.millis();
+        db.run(c -> exec(c, "INSERT INTO skipped_salaries(period, uuid, office, amount, at) VALUES(1, '" + C
+            + "', 'JUDGE', 6, " + skippedAt + ")"));
 
         List<PublicLedger.Line> lines = pub.lines(50, 0);
         assertEquals(5, lines.size());
@@ -137,6 +138,7 @@ class PublicLedgerTest {
         PublicLedger.Line skipped = lines.stream().filter(l -> l.reason().equals("skipped")).findFirst().orElseThrow();
         assertEquals("Carol", skipped.who());
         assertEquals(0, skipped.amount());
+        assertEquals(skippedAt, skipped.at().toEpochMilli());
         for (int i = 1; i < lines.size(); i++) {
             assertFalse(lines.get(i).at().isAfter(lines.get(i - 1).at()));
         }
@@ -162,5 +164,48 @@ class PublicLedgerTest {
         assertEquals(List.of("m3", "m2"), pub.lines(2, 0).stream().map(PublicLedger.Line::reason).toList());
         assertEquals(List.of("m1", "m0"), pub.lines(2, 2).stream().map(PublicLedger.Line::reason).toList());
         assertTrue(pub.lines(2, 9).isEmpty());
+    }
+
+    private void skipSalary(UUID who, String office) {
+        long at = clock.millis();
+        db.run(c -> exec(c, "INSERT INTO skipped_salaries(period, uuid, office, amount, at) VALUES(0, '" + who
+            + "', '" + office + "', 5, " + at + ")"));
+    }
+
+    @Test void pagesAcrossPerPersonAggregateAndSkippedLines() {
+        ledger.mint(acct(A), 1000, DEPOSIT, A, "d");
+        ledger.mint(TREASURY, 1000, ADMIN_MINT, L, "seed");          // 1: per person
+        tick();
+        ledger.setPeriod(1);
+        ledger.transfer(acct(A), TREASURY, 3, TAX_WEALTH, null, "w");  // 2: aggregate, period 1
+        tick();
+        skipSalary(B, "JUDGE");                                         // 3: skipped
+        tick();
+        ledger.transfer(TREASURY, acct(C), 8, GRANT, L, "grant");      // 4: per person
+        tick();
+        ledger.setPeriod(2);
+        ledger.transfer(acct(A), TREASURY, 2, DEBT_REPAY, null, "r");  // 5: aggregate, period 2
+        tick();
+        skipSalary(L, "LEADER");                                        // 6: skipped
+        tick();
+        ledger.transfer(acct(A), TREASURY, 10, TAX_FLAT, null, "flat"); // 7: per person
+
+        List<String> expected = List.of("TAX_FLAT Alice", "SALARY Lena", "DEBT_REPAY 1 payer", "GRANT Carol",
+            "SALARY Bob", "TAX_WEALTH 1 payer", "ADMIN_MINT Treasury");
+        java.util.function.Function<List<PublicLedger.Line>, List<String>> show =
+            ls -> ls.stream().map(l -> l.type() + " " + l.who()).toList();
+        assertEquals(expected, show.apply(pub.lines(50, 0)));
+        for (int size = 1; size <= 3; size++) {
+            List<String> paged = new java.util.ArrayList<>();
+            for (int off = 0; off < expected.size(); off += size) {
+                paged.addAll(show.apply(pub.lines(size, off)));
+            }
+            assertEquals(expected, paged, "page size " + size);
+        }
+        assertEquals(List.of("GRANT Carol", "SALARY Bob"), show.apply(pub.lines(2, 3)));
+        assertTrue(pub.lines(0, 0).isEmpty());
+        assertTrue(pub.lines(5, expected.size()).isEmpty());
+        assertEquals(expected.size(), pub.lines(Integer.MAX_VALUE, 0).size());
+        assertEquals(1, pub.lines(Integer.MAX_VALUE, expected.size() - 1).size());
     }
 }

@@ -42,6 +42,8 @@ public final class Migrations {
         "INSERT INTO accounts(id, balance) VALUES('ESCROW', 0)",
         "CREATE TABLE ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, tx TEXT, at INTEGER, from_id TEXT, to_id TEXT,"
             + " amount INTEGER CHECK(amount > 0), type TEXT, actor TEXT, reason TEXT, period INTEGER)",
+        "CREATE INDEX ledger_type_id ON ledger(type, id)",
+        "CREATE INDEX ledger_period_type ON ledger(period, type)",
         "CREATE TABLE debts(id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, origin TEXT, origin_ref TEXT,"
             + " remaining INTEGER CHECK(remaining >= 0), created_at INTEGER)",
         "CREATE TABLE economy_meta(id INTEGER PRIMARY KEY CHECK(id = 1), rate INTEGER,"
@@ -56,7 +58,8 @@ public final class Migrations {
         // state: PENDING | DONE | VOID | DISPUTED
         "CREATE TABLE journal(id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, kind TEXT, diamonds INTEGER,"
             + " units INTEGER, fee INTEGER, before_count INTEGER, state TEXT, at INTEGER)",
-        "CREATE TABLE skipped_salaries(period INTEGER, uuid TEXT, office TEXT, amount INTEGER)",
+        // at: the closing instant (end) of the period, the line's date in the public ledger
+        "CREATE TABLE skipped_salaries(period INTEGER, uuid TEXT, office TEXT, amount INTEGER, at INTEGER)",
     };
 
     public static void apply(Database db) {
