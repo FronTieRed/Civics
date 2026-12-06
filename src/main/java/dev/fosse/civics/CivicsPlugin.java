@@ -26,7 +26,6 @@ import dev.fosse.civics.core.tax.TaxService;
 import dev.fosse.civics.core.treasury.GrantService;
 import dev.fosse.civics.hook.floodgate.FloodgateHook;
 import dev.fosse.civics.hook.luckperms.LuckPermsGroupSync;
-import dev.fosse.civics.hook.vault.VaultEconomy;
 import dev.fosse.civics.hook.vault.VaultHook;
 import dev.fosse.civics.platform.BankBlocks;
 import dev.fosse.civics.platform.BukkitInventoryPort;
@@ -235,7 +234,7 @@ public final class CivicsPlugin extends JavaPlugin {
 
         EconomyStartup.run(ledger, tax, closer, notifier, config::settings, startupLog());
 
-        if (VaultHook.register(this, new VaultEconomy(ledger, debts, directory, config::settings))) {
+        if (VaultHook.register(this, getClassLoader(), getLogger(), ledger, debts, directory, config::settings)) {
             getLogger().info("Civics registered as the Vault economy provider.");
         }
 

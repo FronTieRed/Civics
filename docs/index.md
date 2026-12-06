@@ -28,7 +28,7 @@ Nobody needs a client mod or a resource pack.
 | Treasury | The Leader sets a flat tax, a wealth tax and the bank fee, pays salaries to the Leader, Judge and Police, and makes grants with a written reason. Every treasury movement is public. |
 | Debt | An unpaid flat tax becomes a debt. Money a debtor receives repays it first; a debtor cannot leave citizenship. |
 | Activity | Only citizens who were active for long enough in a period are taxed or paid. AFK time does not count; on Purpur, Civics uses Purpur's own AFK status. |
-| Other plugins | With Vault or VaultUnlocked, shops and other plugins use the same balances. |
+| Other plugins | With VaultUnlocked (2.x), shops and other plugins use the same balances. Classic Vault alone is not enough. |
 
 The economy can be switched off (`modules.economy: false`). Balances then stay in the database untouched and the money menus and commands disappear.
 

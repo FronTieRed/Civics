@@ -10,12 +10,22 @@ Run each row on three clients:
 
 Leave a box empty until you have seen the row work on that client.
 
-**Setup:** Purpur (or Paper) 26.3, LuckPerms, Geyser-Spigot and Floodgate-Spigot, Civics. Vault or VaultUnlocked is not needed for this check.
+**Setup:** Purpur (or Paper) 26.3, LuckPerms, Geyser-Spigot and Floodgate-Spigot, Civics. VaultUnlocked is not needed for this check, and neither is classic Vault.
 
 - The console shows `Civics enabled with Bedrock forms (Floodgate), economy on.`
 - A bank block is set (`/civics admin set bank` while looking at it).
 - Each test player holds some plain diamonds. Give one of them a renamed diamond as well.
 - For a quick tax period, use a **throwaway server and database** only. Set `tax-period: 2m` (and, if you like, `tax-anchor`) in `config.yml` **before the first start with the economy on**, and never change it back on that database. Changing the period on a server that already uses the economy renumbers the periods; see the warning on [Taxes and treasury](taxes-and-treasury.md#tax-periods).
+
+## Server start
+
+These rows need the server console only, not a client.
+
+| Row | Done | Notes |
+|---|---|---|
+| Starts without Vault installed: the console shows `Civics enabled ..., economy on.` and no Vault line | [ ] | |
+| Starts with classic Vault 1.7 only: Civics enables and logs `Vault provider not registered: VaultUnlocked 2.x required` | [ ] | |
+| Starts with VaultUnlocked: the console shows `Civics registered as the Vault economy provider.` | [ ] | |
 
 ## Bank and payments
 

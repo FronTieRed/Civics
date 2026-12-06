@@ -114,7 +114,7 @@ Settling is recorded publicly as an admin action.
 
 ## Money from other plugins (Vault)
 
-With Vault or VaultUnlocked installed, Civics registers as the server's economy, so other plugins (shops, jobs, rewards) use the same balances.
+With VaultUnlocked (2.x) installed, Civics registers as the server's economy, so other plugins (shops, jobs, rewards) use the same balances. Classic Vault 1.7 alone is not enough: Civics runs without registering and logs a warning.
 
 - Money another plugin **pays out** to a player comes from the treasury. When the treasury is empty, the payment fails with a clear reason and that plugin decides what to do.
 - Money another plugin **takes** from a player goes to the treasury.
