@@ -38,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+@SuppressWarnings("deprecation") // exercises the legacy Vault interface on purpose
 class VaultEconomyTest {
     static final UUID L = new UUID(0, 1), A = new UUID(0, 2), B = new UUID(0, 3), ADMIN = new UUID(0, 99);
 

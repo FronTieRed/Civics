@@ -120,6 +120,7 @@ class LawLecternTest {
         return ((Lectern) b.getState()).getInventory().getItem(0);
     }
 
+    @SuppressWarnings("deprecation") // the plugin writes String pages; MockBukkit implements only that API
     static List<String> pages(ItemStack book) {
         BookMeta meta = (BookMeta) book.getItemMeta();
         return meta.getPages();

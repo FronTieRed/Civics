@@ -37,20 +37,30 @@ dependencies {
 }
 
 tasks.processResources {
-    inputs.property("version", project.version)
+    // Read at configuration time: touching Task.project while the task runs is deprecated.
+    val pluginVersion = project.version.toString()
+    inputs.property("version", pluginVersion)
     filesMatching("plugin.yml") {
-        expand("version" to project.version)
+        expand("version" to pluginVersion)
     }
 }
 
 tasks.test {
     useJUnitPlatform()
+    // MockBukkit's byte-buddy and the SQLite driver use JDK features that print warnings on every run;
+    // allow them explicitly so the test output stays readable.
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow")
     // A skipped test is a test that silently stopped guarding anything: fail the build instead.
-    afterSuite(KotlinClosure2<TestDescriptor, TestResult, Unit>({ suite, result ->
-        if (suite.parent == null && result.skippedTestCount > 0) {
-            throw GradleException("${result.skippedTestCount} test(s) were skipped; every test must run")
+    addTestListener(object : TestListener {
+        override fun beforeSuite(suite: TestDescriptor) {}
+        override fun beforeTest(testDescriptor: TestDescriptor) {}
+        override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {}
+        override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+            if (suite.parent == null && result.skippedTestCount > 0) {
+                throw GradleException("${result.skippedTestCount} test(s) were skipped; every test must run")
+            }
         }
-    }))
+    })
 }
 
 tasks.runServer {

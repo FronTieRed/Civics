@@ -139,6 +139,7 @@ public final class LawLectern implements Listener {
             && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
     }
 
+    @SuppressWarnings("deprecation") // String pages on purpose: MockBukkit implements only that API (see setPages below)
     private ItemStack book() {
         // String pages are read as legacy text: a section sign typed into a law would turn into a colour code.
         List<String> pages = LawBookPages.render(laws.all(), clock.instant(), k -> UiText.strip(text.plain(k)))

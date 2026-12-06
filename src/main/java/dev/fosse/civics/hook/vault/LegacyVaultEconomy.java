@@ -5,13 +5,13 @@ import java.util.List;
 import java.util.UUID;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
-import net.milkbowl.vault.economy.EconomyResponse.ResponseType;
 import org.bukkit.OfflinePlayer;
 
 /**
  * The classic Vault interface, delegating to {@link VaultEconomy} so both share the same balances. Name based
  * calls resolve through the player directory; zero or several matches fail. No banks.
  */
+@SuppressWarnings("deprecation") // implements the legacy Vault interface, deprecated by VaultUnlocked itself
 public final class LegacyVaultEconomy implements Economy {
     private static final String NO_BANKS = "Civics has no bank accounts through Vault";
 
@@ -136,19 +136,19 @@ public final class LegacyVaultEconomy implements Economy {
     }
 
     private static EconomyResponse convert(net.milkbowl.vault2.economy.EconomyResponse r) {
-        ResponseType type = switch (r.type) {
-            case SUCCESS -> ResponseType.SUCCESS;
-            case FAILURE -> ResponseType.FAILURE;
-            case NOT_IMPLEMENTED -> ResponseType.NOT_IMPLEMENTED;
+        EconomyResponse.ResponseType type = switch (r.type) {
+            case SUCCESS -> EconomyResponse.ResponseType.SUCCESS;
+            case FAILURE -> EconomyResponse.ResponseType.FAILURE;
+            case NOT_IMPLEMENTED -> EconomyResponse.ResponseType.NOT_IMPLEMENTED;
         };
         return new EconomyResponse(r.amount.doubleValue(), r.balance.doubleValue(), type, r.errorMessage);
     }
 
     private static EconomyResponse unknown() {
-        return new EconomyResponse(0, 0, ResponseType.FAILURE, "No single player has that name");
+        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "No single player has that name");
     }
 
     private static EconomyResponse noBanks() {
-        return new EconomyResponse(0, 0, ResponseType.NOT_IMPLEMENTED, NO_BANKS);
+        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, NO_BANKS);
     }
 }

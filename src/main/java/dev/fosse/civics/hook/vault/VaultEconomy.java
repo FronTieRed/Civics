@@ -25,6 +25,7 @@ import net.milkbowl.vault2.economy.EconomyResponse.ResponseType;
  * nothing is minted or burned. May be called from any thread: touches the database only, never the Bukkit API.
  * World and currency arguments are ignored.
  */
+@SuppressWarnings("deprecation") // must implement every Economy method, including ones VaultUnlocked deprecates
 public final class VaultEconomy implements Economy {
     public static final String NAME = "Civics";
     static final String UNKNOWN_PLAYER = "Unknown player";
