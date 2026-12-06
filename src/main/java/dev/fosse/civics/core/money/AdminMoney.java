@@ -38,6 +38,10 @@ public final class AdminMoney {
                 return Outcome.fail("admin.bad-account");
             }
         }
+        if (delta > Ledger.MAX_BALANCE || delta < -Ledger.MAX_BALANCE
+            || (delta > 0 && ledger.balance(account) > Ledger.MAX_BALANCE - delta)) {
+            return Outcome.fail("admin.amount-too-large", Long.toString(Ledger.MAX_BALANCE));
+        }
         String amount = Long.toString(Math.abs(delta));
         if (delta > 0) {
             ledger.mint(account, delta, MoneyType.ADMIN_MINT, admin, reason);

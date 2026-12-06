@@ -80,6 +80,20 @@ class AdminMoneyTest {
         assertEquals(60, ledger.balance(TREASURY));
     }
 
+    @Test void amountsPastTheBalanceLimitAreRefused() {
+        long max = Ledger.MAX_BALANCE;
+        for (long delta : new long[] {max + 1, Long.MAX_VALUE, -(max + 1), Long.MIN_VALUE}) {
+            Outcome o = admin.adjust(ADMIN, A.toString(), delta, "huge");
+            assertEquals("admin.amount-too-large", o.key(), "delta " + delta);
+        }
+        assertTrue(admin.adjust(ADMIN, A.toString(), max - 5, "big").ok());
+        assertEquals("admin.amount-too-large", admin.adjust(ADMIN, A.toString(), 6, "one more").key());
+        assertTrue(admin.adjust(ADMIN, A.toString(), 5, "exactly the limit").ok());
+        assertEquals(max, ledger.balance(A.toString()));
+        assertEquals(2, rows("1=1"));
+        assertTrue(ledger.audit().ok(), "the audit still sums without overflow");
+    }
+
     @Test void escrowWorldAndGarbageRefused() {
         assertEquals("admin.account-refused", admin.adjust(ADMIN, Ledger.ESCROW, 5, "x").key());
         assertEquals("admin.account-refused", admin.adjust(ADMIN, Ledger.WORLD, 5, "x").key());

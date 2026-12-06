@@ -17,6 +17,11 @@ public final class Ledger {
     public static final String TREASURY = "TREASURY";
     public static final String ESCROW = "ESCROW";
     public static final String WORLD = "WORLD";
+    /**
+     * No mint may push a balance above this (10^15), far below the long range, so that the audit's sums (and SQLite,
+     * which turns an overflowing integer sum into an error) stay exact.
+     */
+    public static final long MAX_BALANCE = 1_000_000_000_000_000L;
 
     /** balances = sum of all accounts; the books are sound when it equals minted - burned. */
     public record Audit(long balances, long minted, long burned) {
@@ -75,10 +80,20 @@ public final class Ledger {
         if (amount <= 0 || WORLD.equals(to)) {
             throw new IllegalArgumentException("mint needs a positive amount to a real account");
         }
-        db.run(c -> {
+        if (amount > MAX_BALANCE) {
+            throw new IllegalArgumentException("mint of " + amount + " is over the limit of " + MAX_BALANCE);
+        }
+        boolean minted = db.tx(c -> {
+            if (balanceIn(c, to) > MAX_BALANCE - amount) {
+                return false;
+            }
             adjust(c, to, amount);
             row(c, WORLD, to, amount, type, actor, reason);
+            return true;
         });
+        if (!minted) {
+            throw new IllegalArgumentException("mint would push " + to + " over the limit of " + MAX_BALANCE);
+        }
     }
 
     public boolean burn(String from, long amount, MoneyType type, UUID actor, String reason) {

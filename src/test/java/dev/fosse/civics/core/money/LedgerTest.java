@@ -60,6 +60,17 @@ class LedgerTest {
         assertEquals(1, rows());
     }
 
+    @Test void mintRefusesToPushABalanceOverTheLimit() {
+        assertThrows(IllegalArgumentException.class,
+            () -> ledger.mint(acct(A), Long.MAX_VALUE, ADMIN_MINT, A, "x"));
+        ledger.mint(acct(A), Ledger.MAX_BALANCE - 1, ADMIN_MINT, A, "x");
+        assertThrows(IllegalArgumentException.class, () -> ledger.mint(acct(A), 2, DEPOSIT, A, "x"));
+        assertEquals(Ledger.MAX_BALANCE - 1, ledger.balance(acct(A)));
+        assertEquals(1, rows());
+        ledger.mint(acct(A), 1, DEPOSIT, A, "x");
+        assertTrue(ledger.audit().ok());
+    }
+
     @Test void worldOnlyThroughMintAndBurn() {
         assertFalse(ledger.transfer(Ledger.WORLD, acct(A), 5, PAYMENT, A, "x"));
         ledger.mint(acct(A), 5, DEPOSIT, A, "d");
