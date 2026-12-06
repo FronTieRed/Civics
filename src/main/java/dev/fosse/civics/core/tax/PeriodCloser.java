@@ -121,7 +121,16 @@ public final class PeriodCloser {
         }
     }
 
+    /** Rows written between two closes of a catch-up carry the current period again, not the one just closed. */
     private void close(long period) {
+        try {
+            closeOne(period);
+        } finally {
+            ledger.setPeriod(tax.currentPeriod());
+        }
+    }
+
+    private void closeOne(long period) {
         db.run(c -> {
             Long last = lastClosed(c);
             if (last == null || last != period - 1) {

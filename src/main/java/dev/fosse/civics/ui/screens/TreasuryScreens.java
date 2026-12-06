@@ -74,7 +74,7 @@ public final class TreasuryScreens {
     /** The rates a change starts from: the pending ones if any, else those in force now. */
     private static TaxRates base(Ctx ctx) {
         TaxService tax = ctx.money().tax();
-        return tax.pending().map(TaxService.Pending::rates).orElseGet(() -> tax.ratesFor(tax.currentPeriod()));
+        return tax.pending().map(TaxService.Pending::rates).orElseGet(() -> tax.ratesInForce());
     }
 
     /** Runs a confirmed Leader action if the economy is still on, tells the outcome and re-opens Government. */
@@ -232,7 +232,7 @@ public final class TreasuryScreens {
         List<String> entries = new ArrayList<>();
         entries.add(ctx.plain("screen.treasury.balance", ctx.amount(m.publicLedger().treasuryBalance())));
         entries.add(ctx.plain("screen.treasury.rate", ctx.amount(m.bank().rate())));
-        entries.add(ctx.plain("screen.treasury.rates-now", rates(ctx, tax.ratesFor(tax.currentPeriod()))));
+        entries.add(ctx.plain("screen.treasury.rates-now", rates(ctx, tax.ratesInForce())));
         tax.pending().ifPresent(pending -> entries.add(ctx.plain("screen.treasury.rates-pending",
             ctx.when(pending.effectiveAt()), rates(ctx, pending.rates()))));
         return new TextScreen(ctx.plain("screen.treasury.title"), ctx.pages(entries, ""), back);

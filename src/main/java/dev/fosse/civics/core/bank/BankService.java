@@ -76,7 +76,7 @@ public final class BankService {
             throw new IllegalArgumentException("diamonds must not be negative");
         }
         long units = Math.multiplyExact(diamonds, rate());
-        long fee = Math.multiplyExact(units, (long) tax.ratesFor(tax.currentPeriod()).feeBp()) / 10_000;
+        long fee = Math.multiplyExact(units, (long) tax.ratesInForce().feeBp()) / 10_000;
         return new Quote(diamonds, units, fee, Math.addExact(units, fee));
     }
 

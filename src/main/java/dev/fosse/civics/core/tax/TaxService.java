@@ -44,6 +44,31 @@ public final class TaxService {
         return Math.floorDiv(clock.millis() - baseMillis(), lengthMillis());
     }
 
+    /**
+     * The period whose rates are in force for fees and display: the current one, except while a period that has
+     * ended is still waiting to be closed (paused past a boundary, or a catch-up in progress); then it is the first
+     * unclosed period, {@code last_closed_period + 1}, which is held open until it closes.
+     */
+    public long openPeriod() {
+        long current = currentPeriod();
+        Long last = db.tx(c -> {
+            try (PreparedStatement ps = c.prepareStatement("SELECT last_closed_period FROM economy_meta WHERE id = 1");
+                 ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                long v = rs.getLong(1);
+                return rs.wasNull() ? null : v;
+            }
+        });
+        return last == null ? current : Math.min(current, last + 1);
+    }
+
+    /** The rates in force for fees and display: those of {@link #openPeriod()}. */
+    public TaxRates ratesInForce() {
+        return ratesFor(openPeriod());
+    }
+
     public Instant periodStart(long period) {
         return Instant.ofEpochMilli(baseMillis() + period * lengthMillis());
     }
@@ -65,8 +90,9 @@ public final class TaxService {
         });
     }
 
+    /** The latest change set to start after the {@link #openPeriod() open period}. */
     public Optional<Pending> pending() {
-        long current = currentPeriod();
+        long current = openPeriod();
         return db.tx(c -> {
             try (PreparedStatement ps = c.prepareStatement(
                 "SELECT * FROM tax_rates WHERE effective_period > ? ORDER BY effective_period DESC LIMIT 1")) {
@@ -99,8 +125,9 @@ public final class TaxService {
             }
             long effective = Math.max(firstPeriodStartingAtOrAfter(clock.instant().plus(e.rateNotice())),
                 currentPeriod() + 1);
+            // replaces the pending change, including one whose period has begun but is still held open
             try (PreparedStatement del = c.prepareStatement("DELETE FROM tax_rates WHERE effective_period > ?")) {
-                del.setLong(1, currentPeriod());
+                del.setLong(1, openPeriod());
                 del.executeUpdate();
             }
             try (PreparedStatement ins = c.prepareStatement(

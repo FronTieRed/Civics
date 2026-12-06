@@ -423,6 +423,26 @@ class PeriodCloserTest {
         assertEquals(100, bal(A));
     }
 
+    @Test void whilePausedPastABoundaryTheHeldOpenPeriodsRatesStayInForce() {
+        setRates(0, 0, 0, 0, 0);
+        db.run(c -> TestDb.exec(c, "INSERT INTO tax_rates VALUES(1, 0, 0, 300, 0, 0, 0, NULL, 0)"));
+        assertEquals(0, tax.openPeriod());
+        assertEquals(1, tax.pending().orElseThrow().effectivePeriod());
+
+        assertTrue(pause.pause(ADMIN).ok());
+        closeNext(); // past the boundary, nothing closes
+        assertEquals(1, tax.currentPeriod());
+        assertEquals(0, tax.openPeriod());
+        assertEquals(0, tax.ratesInForce().feeBp(), "the fee of the held-open period, not the pending one");
+        assertEquals(1, tax.pending().orElseThrow().effectivePeriod(), "still shown as pending");
+
+        assertTrue(pause.resume(ADMIN).ok());
+        closer.processDue();
+        assertEquals(1, tax.openPeriod());
+        assertEquals(300, tax.ratesInForce().feeBp());
+        assertTrue(tax.pending().isEmpty());
+    }
+
     @Test void citizenWhoLeftBeforeCloseIsNotTaxed() {
         setRates(10, 1000, 0, 0, 0);
         fund(A, 110);
