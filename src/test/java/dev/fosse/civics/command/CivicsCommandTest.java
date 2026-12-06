@@ -703,7 +703,7 @@ class CivicsCommandTest {
         TaxService tax = new TaxService(db, clock, () -> settings, offices, notifier);
         bank = new BankService(db, clock, () -> settings, ledger, debts, tax, notifier);
         banks = new BankBlocks(db, () -> settings);
-        Money money = new Money(ledger, debts, new PaymentService(ledger, debts, directory, notifier), bank, tax,
+        Money money = new Money(ledger, debts, new PaymentService(ledger, debts, directory, notifier, () -> settings), bank, tax,
             new GrantService(ledger, debts, offices, directory, () -> settings, notifier),
             new AdminMoney(ledger, debts, notifier), new PublicLedger(db, directory), p -> nearBank,
             p -> inventory, banks);

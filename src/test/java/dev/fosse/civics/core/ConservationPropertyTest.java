@@ -142,7 +142,7 @@ class ConservationPropertyTest {
             ledger = new Ledger(db, clock);
             debts = new DebtService(db, clock, ledger, notifier);
             citizenship.addBlocker(debts.blocker());
-            payments = new PaymentService(ledger, debts, directory, notifier);
+            payments = new PaymentService(ledger, debts, directory, notifier, settings::get);
             admin = new AdminMoney(ledger, debts, notifier);
             grants = new GrantService(ledger, debts, offices, directory, settings::get, notifier);
             bank = new BankService(db, clock, settings::get, ledger, debts, tax, notifier);

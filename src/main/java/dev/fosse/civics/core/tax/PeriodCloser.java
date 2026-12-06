@@ -4,6 +4,7 @@ import dev.fosse.civics.core.Settings;
 import dev.fosse.civics.core.activity.ActivityTracker;
 import dev.fosse.civics.core.admin.PauseService;
 import dev.fosse.civics.core.citizen.CitizenshipService;
+import dev.fosse.civics.core.money.Amounts;
 import dev.fosse.civics.core.money.DebtService;
 import dev.fosse.civics.core.money.Ledger;
 import dev.fosse.civics.core.money.MoneyType;
@@ -172,8 +173,7 @@ public final class PeriodCloser {
             move(account, wealth, MoneyType.TAX_WEALTH, "wealth tax");
         }
         if (flatPaid + wealth + shortfall > 0) {
-            notifier.tell(citizen, "tax.collected", Long.toString(flatPaid), Long.toString(wealth),
-                Long.toString(shortfall));
+            notifier.tell(citizen, "tax.collected", amount(flatPaid), amount(wealth), amount(shortfall));
         }
     }
 
@@ -191,7 +191,7 @@ public final class PeriodCloser {
         }
         String name = office.name().toLowerCase(Locale.ROOT);
         if (debts.credit(Ledger.TREASURY, who, amount, MoneyType.SALARY, null, name + " salary")) {
-            notifier.tell(who, "tax.salary-paid", Long.toString(amount), name);
+            notifier.tell(who, "tax.salary-paid", amount(amount), name);
             return;
         }
         try (PreparedStatement ps = c.prepareStatement(
@@ -203,7 +203,11 @@ public final class PeriodCloser {
             ps.setLong(5, end.toEpochMilli());
             ps.executeUpdate();
         }
-        notifier.tell(who, "tax.salary-skipped", Long.toString(amount), name);
+        notifier.tell(who, "tax.salary-skipped", amount(amount), name);
+    }
+
+    private String amount(long units) {
+        return Amounts.format(units, settings.get().economy());
     }
 
     /** Leader, then Judge, then Police; within an office by appointment order. */

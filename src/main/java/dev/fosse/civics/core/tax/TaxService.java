@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +27,9 @@ import java.util.function.Supplier;
 public final class TaxService {
     /** Rates the Leader has set that take effect at the start of a future period. */
     public record Pending(TaxRates rates, long effectivePeriod, Instant effectiveAt) {}
+
+    /** As phase 1 shows times in messages (ElectionService): in the display zone, with the zone name. */
+    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z");
 
     private final Database db;
     private final Clock clock;
@@ -146,7 +150,7 @@ public final class TaxService {
                 ins.setLong(9, clock.millis());
                 ins.executeUpdate();
             }
-            String at = periodStart(effective).toString();
+            String at = WHEN.withZone(settings.get().displayZone()).format(periodStart(effective));
             notifier.announce("tax.change-announced", at);
             return Outcome.ok("tax.change-announced", at);
         });

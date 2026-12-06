@@ -77,14 +77,15 @@ class GrantServiceTest {
         Outcome o = grants.grant(L, A, 30, "Built the bridge");
         assertTrue(o.ok());
         assertEquals("grant.done", o.key());
-        assertEquals(List.of("30", A.toString()), o.args());
+        assertEquals(List.of("30 Credits", A.toString()), o.args());
         assertEquals(30, bal(A));
         assertEquals(70, ledger.balance(TREASURY));
         assertEquals("Built the bridge", db.tx(c -> TestDb.str(c, "SELECT reason FROM ledger WHERE type = 'GRANT'")));
         assertEquals(L.toString(), db.tx(c -> TestDb.str(c, "SELECT actor FROM ledger WHERE type = 'GRANT'")));
         assertEquals(List.of(new RecordingNotifier.Recorded(RecordType.LEDGER, L, "grant.recorded",
-            List.of(L.toString(), A.toString(), "30", "Built the bridge"))), notifier.records);
+            List.of(L.toString(), A.toString(), "30 Credits", "Built the bridge"))), notifier.records);
         assertEquals(List.of("grant.received"), notifier.toldKeys());
+        assertEquals(List.of("30 Credits", "Built the bridge"), notifier.tells.get(0).args());
         assertTrue(ledger.audit().ok());
     }
 

@@ -709,7 +709,7 @@ class ScreensTest {
         debts = new DebtService(db, clock, ledger, notifier);
         tax = new TaxService(db, clock, () -> settings, offices, notifier);
         bank = new BankService(db, clock, () -> settings, ledger, debts, tax, notifier);
-        Money money = new Money(ledger, debts, new PaymentService(ledger, debts, directory, notifier), bank, tax,
+        Money money = new Money(ledger, debts, new PaymentService(ledger, debts, directory, notifier, () -> settings), bank, tax,
             new GrantService(ledger, debts, offices, directory, () -> settings, notifier),
             new AdminMoney(ledger, debts, notifier), new PublicLedger(db, directory), p -> nearBank,
             p -> inventory, new BankBlocks(db, () -> settings));

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.fosse.civics.FakeClock;
 import dev.fosse.civics.core.Outcome;
+import dev.fosse.civics.core.Settings;
 import dev.fosse.civics.core.notify.RecordingNotifier;
 import dev.fosse.civics.core.player.PlayerDirectory;
 import dev.fosse.civics.storage.Database;
@@ -34,7 +35,7 @@ class PaymentServiceTest {
         PlayerDirectory dir = new PlayerDirectory(db, clock);
         dir.seen(A, "Alice");
         dir.seen(B, "Bob");
-        pay = new PaymentService(ledger, debts, dir, notifier);
+        pay = new PaymentService(ledger, debts, dir, notifier, Settings::defaults);
         ledger.mint(Ledger.account(A), 100, DEPOSIT, A, "d");
     }
 
@@ -50,6 +51,8 @@ class PaymentServiceTest {
         assertEquals(40, ledger.balance(Ledger.account(B)));
         assertEquals(List.of("money.received"), notifier.toldKeys());
         assertEquals(B, notifier.tells.get(0).to());
+        assertEquals(List.of("40 Credits", A.toString()), notifier.tells.get(0).args());
+        assertEquals(List.of("1 Credit", B.toString()), pay.pay(A, B, 1).args());
     }
 
     @Test void payOfflineRecipientStoresInboxAndRepaysTheirDebt() {
@@ -78,7 +81,7 @@ class PaymentServiceTest {
         debts.add(B, "TAX_FLAT", "p1", 15);
         ledger.mint(Ledger.account(B), 777, ADMIN_MINT, B, "x");
         Outcome o = pay.pay(A, B, 40);
-        assertEquals(List.of("40", B.toString()), o.args());
+        assertEquals(List.of("40 Credits", B.toString()), o.args());
         assertTrue(notifier.tells.stream().noneMatch(t -> t.to().equals(A)));
     }
 }

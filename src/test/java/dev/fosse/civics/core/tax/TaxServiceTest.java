@@ -66,6 +66,8 @@ class TaxServiceTest {
         assertEquals(Instant.parse("2026-01-12T00:00:00Z"), tax.pending().get().effectiveAt());
         assertEquals(5, tax.pending().get().rates().flat());
         assertEquals(List.of("tax.change-announced"), notifier.announcedKeys());
+        assertEquals(List.of("2026-01-12 00:00 UTC"), notifier.announcements.get(0).args(),
+            "the start in the display zone, not a raw instant");
         assertEquals(0, notifier.records.size());
     }
 

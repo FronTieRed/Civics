@@ -238,7 +238,7 @@ public final class CivicsPlugin extends JavaPlugin {
             getLogger().info("Civics registered as the Vault economy provider.");
         }
 
-        Money money = new Money(ledger, debts, new PaymentService(ledger, debts, directory, notifier), bank, tax,
+        Money money = new Money(ledger, debts, new PaymentService(ledger, debts, directory, notifier, config::settings), bank, tax,
             new GrantService(ledger, debts, offices, directory, config::settings, notifier),
             new AdminMoney(ledger, debts, notifier), new PublicLedger(db, directory), banks::near,
             BukkitInventoryPort::new, banks);

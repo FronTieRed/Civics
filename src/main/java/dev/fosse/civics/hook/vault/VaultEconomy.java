@@ -1,6 +1,7 @@
 package dev.fosse.civics.hook.vault;
 
 import dev.fosse.civics.core.Settings;
+import dev.fosse.civics.core.money.Amounts;
 import dev.fosse.civics.core.money.DebtService;
 import dev.fosse.civics.core.money.Ledger;
 import dev.fosse.civics.core.money.MoneyType;
@@ -56,7 +57,7 @@ public final class VaultEconomy implements Economy {
         Settings.Economy e = settings.get().economy();
         BigDecimal shown = amount.signum() == 0 ? BigDecimal.ZERO : amount.stripTrailingZeros();
         boolean one = shown.compareTo(BigDecimal.ONE) == 0;
-        return shown.toPlainString() + " " + (one ? e.currencySingular() : e.currencyPlural());
+        return shown.toPlainString() + " " + Amounts.currency(one, e);
     }
 
     @Override public String format(String pluginName, BigDecimal amount) { return format(amount); }

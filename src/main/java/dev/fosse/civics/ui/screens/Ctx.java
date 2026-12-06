@@ -8,6 +8,7 @@ import dev.fosse.civics.core.citizen.CitizenshipService;
 import dev.fosse.civics.core.election.ElectionService;
 import dev.fosse.civics.core.law.LawBookPages;
 import dev.fosse.civics.core.law.LawService;
+import dev.fosse.civics.core.money.Amounts;
 import dev.fosse.civics.core.notify.StoredNotifier;
 import dev.fosse.civics.core.office.Office;
 import dev.fosse.civics.core.office.OfficeService;
@@ -86,8 +87,7 @@ public record Ctx(Supplier<Settings> settings, Clock clock, CitizenshipService c
 
     /** An amount with the currency name: "1 Credit", "12 Credits". */
     public String amount(long units) {
-        Settings.Economy e = settings.get().economy();
-        return units + " " + (units == 1 ? e.currencySingular() : e.currencyPlural());
+        return Amounts.format(units, settings.get().economy());
     }
 
     /** Basis points as a percentage with two decimals: 500 → "5.00%". */

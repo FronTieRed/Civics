@@ -211,7 +211,7 @@ class PeriodCloserTest {
         assertEquals(0, cnt("SELECT COUNT(*) FROM ledger WHERE type = 'TAX_WEALTH'"));
         assertEquals("TAX_FLAT", db.tx(c -> TestDb.str(c, "SELECT origin FROM debts")));
         assertEquals("0", db.tx(c -> TestDb.str(c, "SELECT origin_ref FROM debts")));
-        assertEquals(List.of("4", "0", "6"), tellsTo(A, "tax.collected").get(0).args());
+        assertEquals(List.of("4 Credits", "0 Credits", "6 Credits"), tellsTo(A, "tax.collected").get(0).args());
     }
 
     @Test void wealthTaxFloors() {
@@ -234,7 +234,7 @@ class PeriodCloserTest {
             + "' AND office = 'LEADER' AND amount = 15"));
         // dated at the close instant (the period's end), even though the period has no ledger rows
         assertEquals(1, cnt("SELECT COUNT(*) FROM skipped_salaries WHERE at = " + tax.periodEnd(0).toEpochMilli()));
-        assertEquals(1, tellsTo(L, "tax.salary-skipped").size());
+        assertEquals(List.of("15 Credits", "leader"), tellsTo(L, "tax.salary-skipped").get(0).args());
         assertTrue(tellsTo(L, "tax.salary-paid").isEmpty());
 
         fundTreasury(20);
@@ -496,7 +496,7 @@ class PeriodCloserTest {
         assertTrue(citizenship.join(B).ok());
         fund(B, 50);
         closeNext();
-        assertEquals(List.of(List.of("10", "10", "0")), tellsTo(A, "tax.collected").stream()
+        assertEquals(List.of(List.of("10 Credits", "10 Credits", "0 Credits")), tellsTo(A, "tax.collected").stream()
             .map(RecordingNotifier.Tell::args).toList());
         assertEquals(1, notifier.tells.stream().filter(t -> t.to().equals(A)).count());
         assertEquals(1, tellsTo(L, "tax.collected").size());

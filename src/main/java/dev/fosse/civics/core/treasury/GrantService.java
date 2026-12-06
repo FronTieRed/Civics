@@ -2,6 +2,7 @@ package dev.fosse.civics.core.treasury;
 
 import dev.fosse.civics.core.Outcome;
 import dev.fosse.civics.core.Settings;
+import dev.fosse.civics.core.money.Amounts;
 import dev.fosse.civics.core.money.DebtService;
 import dev.fosse.civics.core.money.Ledger;
 import dev.fosse.civics.core.money.MoneyType;
@@ -52,7 +53,7 @@ public final class GrantService {
         if (!debts.credit(Ledger.TREASURY, to, amount, MoneyType.GRANT, leader, why)) {
             return Outcome.fail("grant.treasury-short");
         }
-        String sum = Long.toString(amount);
+        String sum = Amounts.format(amount, settings.get().economy());
         notifier.tell(to, "grant.received", sum, why);
         notifier.record(RecordType.LEDGER, leader, "grant.recorded", leader.toString(), to.toString(), sum, why);
         return Outcome.ok("grant.done", sum, to.toString());
