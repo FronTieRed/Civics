@@ -83,7 +83,7 @@ public final class PeriodCloser {
     /**
      * Closes the periods that have ended and are not closed yet, oldest first, at most {@link #MAX_PER_CALL} per call,
      * unless paused. On the very first run nothing is closed: the period before the current one counts as closed
-     * (R5). If the current period is below the last closed one (tax-period or tax-anchor was changed so that the
+     * (R5). If the current period is not after the last closed one (tax-period or tax-anchor was changed so that the
      * numbering went backwards), nothing is closed or changed and a warning is logged once, until the numbering has
      * caught up again.
      */
@@ -98,10 +98,10 @@ public final class PeriodCloser {
                 db.run(c -> setLastClosed(c, current - 1));
                 return;
             }
-            if (current < last) {
+            if (current <= last) {
                 if (!warnedBehind) {
                     warnedBehind = true;
-                    warn.accept("The current tax period (" + current + ") is before the last closed one (" + last
+                    warn.accept("The current tax period (" + current + ") is not after the last closed one (" + last
                         + "): tax-period or tax-anchor was changed after the economy started. No period closes until"
                         + " the period number passes " + last + " again.");
                 }

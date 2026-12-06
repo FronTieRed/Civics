@@ -372,6 +372,29 @@ class PeriodCloserTest {
         assertTrue(warnings.get(0).contains("tax-period or tax-anchor"), warnings.get(0));
     }
 
+    @Test void currentPeriodAlreadyClosedClosesNothingAndWarnsOnce() {
+        List<String> warnings = new java.util.ArrayList<>();
+        closer.onWarning(warnings::add);
+        setRates(10, 0, 0, 0, 0);
+        fund(A, 110);
+        active(A, 60);
+        clock.advance(ofDays(7)); // current period is now 1
+        db.run(c -> {
+            try (var ps = c.prepareStatement("UPDATE economy_meta SET last_closed_period = 1 WHERE id = 1")) {
+                ps.executeUpdate(); // current == last closed: abnormal
+            }
+        });
+        closer.processDue();
+        closer.processDue();
+        assertEquals(1, lastClosed(), "nothing changes");
+        assertEquals(110, bal(A));
+        assertEquals(1, warnings.size(), warnings.toString());
+        clock.advance(ofDays(7)); // current 2: normal again (last = current - 1), no further warning
+        closer.processDue();
+        assertEquals(1, lastClosed());
+        assertEquals(1, warnings.size());
+    }
+
     @Test void closingIsIdempotent() {
         setRates(10, 0, 0, 0, 0);
         fund(A, 110);
