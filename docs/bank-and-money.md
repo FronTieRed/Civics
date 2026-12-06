@@ -119,6 +119,7 @@ With VaultUnlocked (2.x) installed, Civics registers as the server's economy, so
 - Money another plugin **pays out** to a player comes from the treasury. When the treasury is empty, the payment fails with a clear reason and that plugin decides what to do.
 - Money another plugin **takes** from a player goes to the treasury.
 - Nothing is created or destroyed this way. Amounts with decimals are refused.
+- Only players who have joined the server have an account. A payment to or from anyone else fails with "Unknown player".
 - Both kinds of movement are listed in the treasury ledger with the plugin's name.
 
 ## Admin: adjusting a balance
@@ -126,5 +127,6 @@ With VaultUnlocked (2.x) installed, Civics registers as the server's economy, so
 `/civics admin balance <player|treasury>` shows a balance. `/civics admin balance <player|treasury> <±amount> <reason>` (or **Admin → Adjust balance**) adds or removes money after a confirm screen. This and the bank are the only two ways money is created or destroyed.
 
 - A removal cannot take more than the balance.
+- No adjustment may be larger than 1,000,000,000,000,000 (10^15), or push a balance above it.
 - Every adjustment is written to the public record and the treasury ledger, marked as an admin override, with the reason.
 - The player is told.

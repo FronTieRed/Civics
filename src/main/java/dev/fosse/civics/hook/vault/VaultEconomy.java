@@ -27,6 +27,7 @@ import net.milkbowl.vault2.economy.EconomyResponse.ResponseType;
  */
 public final class VaultEconomy implements Economy {
     public static final String NAME = "Civics";
+    static final String UNKNOWN_PLAYER = "Unknown player";
 
     private final Ledger ledger;
     private final DebtService debts;
@@ -132,6 +133,9 @@ public final class VaultEconomy implements Economy {
         if (n == null) {
             return failure(accountID, "Amount must be a positive whole number");
         }
+        if (!hasAccount(accountID)) {
+            return failure(accountID, UNKNOWN_PLAYER);
+        }
         boolean ok = ledger.transfer(Ledger.account(accountID), Ledger.TREASURY, n, MoneyType.VAULT_OUT, null,
             pluginName);
         return ok ? success(amount, accountID) : failure(accountID, "Insufficient funds");
@@ -150,6 +154,9 @@ public final class VaultEconomy implements Economy {
         Long n = whole(amount);
         if (n == null) {
             return failure(accountID, "Amount must be a positive whole number");
+        }
+        if (!hasAccount(accountID)) { // E§7: only known players have accounts; no orphan account for a stray UUID
+            return failure(accountID, UNKNOWN_PLAYER);
         }
         boolean ok = debts.credit(Ledger.TREASURY, accountID, n, MoneyType.VAULT_IN, null, pluginName);
         return ok ? success(amount, accountID) : failure(accountID, "The treasury cannot afford this");

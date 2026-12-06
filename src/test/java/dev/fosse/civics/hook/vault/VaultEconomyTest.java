@@ -143,6 +143,23 @@ class VaultEconomyTest {
         assertTrue(ledger.audit().ok());
     }
 
+    @Test void unknownPlayerHasNoAccountToDepositToOrWithdrawFrom() {
+        UUID stranger = new UUID(0, 77);
+        adminFundTreasury(20);
+        var in = vault.deposit("Shop", stranger, bd(5));
+        assertFalse(in.transactionSuccess());
+        assertEquals(VaultEconomy.UNKNOWN_PLAYER, in.errorMessage);
+        assertEquals(0, bal(stranger));
+        assertEquals(0, cnt("SELECT COUNT(*) FROM accounts WHERE id = '" + Ledger.account(stranger) + "'"),
+            "no orphan account");
+        var out = vault.withdraw("Shop", stranger, bd(1));
+        assertFalse(out.transactionSuccess());
+        assertEquals(VaultEconomy.UNKNOWN_PLAYER, out.errorMessage);
+        assertFalse(vault.hasAccount(stranger));
+        assertEquals(20, bal(TREASURY));
+        assertTrue(ledger.audit().ok());
+    }
+
     @Test void fractionalZeroAndNegativeRefused() {
         adminFundTreasury(20);
         for (String s : List.of("1.5", "0", "-1")) {
@@ -227,6 +244,7 @@ class VaultEconomyTest {
         adminFundTreasury(1000);
         fund(A, 200);
         fund(L, 50);
+        directory.seen(L, "Lena"); // Vault reaches known players only
         List<Thread> threads = new ArrayList<>();
         List<Throwable> errors = java.util.Collections.synchronizedList(new ArrayList<>());
         UUID[] who = {A, B, L, A};
