@@ -23,7 +23,7 @@ Civics stores its data in SQLite. Paper ships the SQLite driver, so nothing else
     - `messages_en.yml`: every text players see;
     - `civics.db`: the database.
 4. Check the console. The last Civics line is `Civics enabled, economy on.`, or `Civics enabled with Bedrock forms (Floodgate), economy on.` with Floodgate installed. With the economy on, these lines come before it:
-    - `AFK source in use: ...` names the AFK source and its timeout (see [Activity and AFK](taxes-and-treasury.md#activity-and-afk));
+    - the AFK source and its timeout (see [Activity and AFK](taxes-and-treasury.md#activity-and-afk)): `AFK source in use: Purpur (idle timeout 10 min)` or `AFK source in use: internal (5 min)`, or on Purpur with no idle timeout set `Purpur idle timeout is 0, using internal (5 min)`;
     - `Civics money audit passed: ...` (see [the money audit](taxes-and-treasury.md#the-money-audit));
     - `Civics registered as the Vault economy provider.` when Vault or VaultUnlocked is installed.
 5. Run `lp listgroups`. The list should include `civics_leader`, `civics_police` and `civics_judge`.

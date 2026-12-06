@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -30,6 +31,12 @@ import java.util.function.Supplier;
  * in one transaction per period. Ledger rows written while closing carry the closed period's number.
  */
 public final class PeriodCloser {
+    /**
+     * Most periods closed by one {@link #processDue} call. A long catch-up (a server down for months, or a shortened
+     * {@code tax-period}) then spreads over several seconds of the once-a-second ticker instead of freezing one tick.
+     */
+    public static final int MAX_PER_CALL = 100;
+
     private final Database db;
     private final Supplier<Settings> settings;
     private final TaxService tax;
@@ -41,6 +48,8 @@ public final class PeriodCloser {
     private final PauseService pause;
     private final Notifier notifier;
     private final List<Predicate<UUID>> salaryVetoes = new CopyOnWriteArrayList<>();
+    private volatile Consumer<String> warn = message -> {};
+    private volatile boolean warnedBehind;
 
     public PeriodCloser(Database db, Supplier<Settings> settings, TaxService tax, Ledger ledger, DebtService debts,
                         ActivityTracker activity, CitizenshipService citizenship, OfficeService offices,
@@ -66,9 +75,17 @@ public final class PeriodCloser {
         salaryVetoes.add(veto);
     }
 
+    /** Where a warning for the server log goes (the plugin wires its logger). */
+    public void onWarning(Consumer<String> warn) {
+        this.warn = warn;
+    }
+
     /**
-     * Closes every period that has ended and is not closed yet, oldest first, unless paused. On the very first run
-     * nothing is closed: the period before the current one counts as closed (R5).
+     * Closes the periods that have ended and are not closed yet, oldest first, at most {@link #MAX_PER_CALL} per call,
+     * unless paused. On the very first run nothing is closed: the period before the current one counts as closed
+     * (R5). If the current period is below the last closed one (tax-period or tax-anchor was changed so that the
+     * numbering went backwards), nothing is closed or changed and a warning is logged once, until the numbering has
+     * caught up again.
      */
     public void processDue() {
         long current = tax.currentPeriod();
@@ -81,11 +98,22 @@ public final class PeriodCloser {
                 db.run(c -> setLastClosed(c, current - 1));
                 return;
             }
+            if (current < last) {
+                if (!warnedBehind) {
+                    warnedBehind = true;
+                    warn.accept("The current tax period (" + current + ") is before the last closed one (" + last
+                        + "): tax-period or tax-anchor was changed after the economy started. No period closes until"
+                        + " the period number passes " + last + " again.");
+                }
+                return;
+            }
+            warnedBehind = false;
             if (last + 1 >= current) {
                 return;
             }
             activity.flush();
-            for (long period = last + 1; period < current && !pause.paused(); period++) {
+            long until = Math.min(current, last + 1 + MAX_PER_CALL);
+            for (long period = last + 1; period < until && !pause.paused(); period++) {
                 close(period);
             }
         } finally {

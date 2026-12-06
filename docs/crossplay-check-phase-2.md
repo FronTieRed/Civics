@@ -15,7 +15,7 @@ Leave a box empty until you have seen the row work on that client.
 - The console shows `Civics enabled with Bedrock forms (Floodgate), economy on.`
 - A bank block is set (`/civics admin set bank` while looking at it).
 - Each test player holds some plain diamonds. Give one of them a renamed diamond as well.
-- For a quick tax period, set `tax-period: 2m` in `config.yml` before anyone has used the bank, then run `/civics admin reload`. Put the real value back afterwards (see the warning on [Taxes and treasury](taxes-and-treasury.md#tax-periods)).
+- For a quick tax period, use a **throwaway server and database** only. Set `tax-period: 2m` (and, if you like, `tax-anchor`) in `config.yml` **before the first start with the economy on**, and never change it back on that database. Changing the period on a server that already uses the economy renumbers the periods; see the warning on [Taxes and treasury](taxes-and-treasury.md#tax-periods).
 
 ## Bank and payments
 

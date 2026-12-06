@@ -49,8 +49,8 @@ See [Bank and money](bank-and-money.md) and [Taxes and treasury](taxes-and-treas
 | `currency-plural` | `Credits` | The currency name for any other amount. |
 | `rate` | `10` | Units per diamond. **Locked after the first deposit**: a different value later is ignored with a warning; use `/civics admin rate` instead. At least 1. |
 | `bank-reach` | `5` | How many blocks from a bank block still count as "at the bank" for deposit and withdraw. At least 1. |
-| `tax-period` | `7d` | Length of a tax period. Do not change it once money exists: it renumbers the periods. |
-| `tax-anchor` | `2026-01-05T00:00:00Z` | The instant periods are counted from (a Monday 00:00 UTC), in ISO-8601 UTC form. Do not change it once money exists. |
+| `tax-period` | `7d` | Length of a tax period. Set it before the first start with the economy on and never change it afterwards: it renumbers the periods (see [Tax periods](taxes-and-treasury.md#tax-periods)). |
+| `tax-anchor` | `2026-01-05T00:00:00Z` | The instant periods are counted from (a Monday 00:00 UTC), in ISO-8601 UTC form. Same rule as `tax-period`. |
 | `rate-notice` | `24h` | How long before a tax or salary change takes effect: at the first period that starts at least this long after the change. |
 | `activity-threshold` | `60m` | Active time a citizen needs in a period to be taxed, and an office holder to be paid. |
 | `afk-source` | `auto` | Where AFK status comes from: `auto`, `purpur` or `internal`. See [Activity and AFK](taxes-and-treasury.md#activity-and-afk). A reload applies it. |

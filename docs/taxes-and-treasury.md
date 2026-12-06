@@ -26,8 +26,13 @@ When a period ends, Civics closes it within a second. Periods that ended while t
 
 On the very first start with the economy, Civics starts counting from the current period. It never goes back and taxes periods from before the economy existed.
 
-!!! warning "Changing the period after money exists"
-    `tax-period` and `tax-anchor` decide which period an instant belongs to. Changing either on a live server renumbers the periods. Set them before players start using the bank, and leave them alone afterwards.
+!!! warning "Set `tax-period` and `tax-anchor` once, before the first start with the economy on"
+    These two settings decide which numbered period an instant belongs to. Changing either after the economy has started renumbers every period:
+
+    - **Shorter period (or an earlier anchor):** the current period number jumps ahead, and Civics catches up by closing every period in between. They are empty (nobody was active in them), so they collect nothing, but there can be very many; Civics closes at most 100 per second, so a big jump can keep it busy for minutes.
+    - **Longer period (or a later anchor):** the current period number falls behind the last closed one. Civics then closes **no** period at all, and logs a warning once, until the number has caught up again, which can take a very long time.
+
+    Changing them back afterwards does not undo either effect. To try a short period, use a throwaway server and database.
 
 ### Pause
 
@@ -156,3 +161,5 @@ A mismatch means something outside Civics changed the database. Restore `civics.
 ## Admin: the exchange rate
 
 `/civics admin rate <new>` changes how many units one diamond is worth. It is allowed only while every balance is zero, and it is recorded publicly. See [the exchange rate](bank-and-money.md#the-exchange-rate).
+
+Diamond backing therefore holds per rate: all the money in circulation was deposited at the rate in force now, and is worth exactly the diamonds deposited since the last rate change minus those withdrawn since. Deposits and withdrawals from before a rate change were all at the old rate and all balanced out to zero before it.

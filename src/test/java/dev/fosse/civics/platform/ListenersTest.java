@@ -268,6 +268,27 @@ class ListenersTest {
         assertTrue(chat(alice).stream().anyMatch(m -> m.contains("1 unread")), "the outcome is waiting to be read");
     }
 
+    /** Recovery must see the inventory as loaded, before any other plugin's join handler changes it. */
+    @Test void recoveryRunsAtTheLowestJoinPriority() throws Exception {
+        var handler = Listeners.class.getMethod("onJoinFirst", PlayerJoinEvent.class)
+            .getAnnotation(org.bukkit.event.EventHandler.class);
+        assertEquals(org.bukkit.event.EventPriority.LOWEST, handler.priority());
+    }
+
+    @Test void anotherPluginsJoinHandlerCannotChangeTheInventoryFirst() {
+        economy();
+        journal("deposit", 3, 5, "PENDING");
+        inventory.set(2);
+        server.getPluginManager().registerEvents(new org.bukkit.event.Listener() {
+            @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.LOW)
+            public void kit(PlayerJoinEvent e) {
+                inventory.set(7); // a join kit, say
+            }
+        }, plugin);
+        join(alice);
+        assertEquals("DONE", state(), "settled against the loaded count, before the kit");
+    }
+
     /** A withdrawal row without its escrowed money cannot be voided: recovery fails, the row stays open. */
     @Test void aFailingRecoveryKeepsTheBankClosedAndSaysSo() {
         economy();

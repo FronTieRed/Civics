@@ -14,10 +14,10 @@ import dev.fosse.civics.core.election.ElectionService;
 import dev.fosse.civics.core.law.LawService;
 import dev.fosse.civics.core.money.AdminMoney;
 import dev.fosse.civics.core.money.DebtService;
+import dev.fosse.civics.core.money.EconomyStartup;
 import dev.fosse.civics.core.money.Ledger;
 import dev.fosse.civics.core.money.PaymentService;
 import dev.fosse.civics.core.money.PublicLedger;
-import dev.fosse.civics.core.notify.RecordType;
 import dev.fosse.civics.core.notify.StoredNotifier;
 import dev.fosse.civics.core.office.OfficeService;
 import dev.fosse.civics.core.player.PlayerDirectory;
@@ -154,7 +154,7 @@ public final class CivicsPlugin extends JavaPlugin {
             if (econ != null) {
                 afk.set(chooseAfk(idle));
                 econ.tax().announceClamps();
-                warnIfRateDiffers(econ.ledger());
+                EconomyStartup.warnIfRateDiffers(econ.ledger(), config::settings, startupLog());
             }
         };
         Ctx ctx = new Ctx(config::settings, clock, citizenship, offices, elections, laws, pause, locations,
@@ -179,6 +179,7 @@ public final class CivicsPlugin extends JavaPlugin {
                 } catch (RuntimeException e) {
                     getLogger().log(Level.SEVERE, "Civics: recovering the bank action of " + p.getName()
                         + " failed; it stays open until their next login", e);
+                    ctx.tell(p, "bank.recovery-pending");
                 }
             }
         }
@@ -229,22 +230,10 @@ public final class CivicsPlugin extends JavaPlugin {
         activity = new ActivityTracker(db, clock, afk::get, pause::paused, tax::currentPeriod);
         PeriodCloser closer = new PeriodCloser(db, config::settings, tax, ledger, debts, activity, citizenship,
             offices, pause, notifier);
+        closer.onWarning(getLogger()::warning);
         BankService bank = new BankService(db, clock, config::settings, ledger, debts, tax, notifier);
 
-        ledger.setPeriod(tax.currentPeriod());
-        closer.processDue();
-        tax.announceClamps();
-        Ledger.Audit audit = ledger.audit();
-        if (audit.ok()) {
-            getLogger().info("Civics money audit passed: " + audit.balances() + " units in circulation.");
-        } else {
-            long backed = audit.minted() - audit.burned();
-            getLogger().severe("Civics money audit FAILED: balances add up to " + audit.balances()
-                + " but minted minus burned is " + backed + ". Admins are warned at login.");
-            notifier.record(RecordType.ADMIN, null, "admin.audit-mismatch-record",
-                String.valueOf(audit.balances()), String.valueOf(backed));
-        }
-        warnIfRateDiffers(ledger);
+        EconomyStartup.run(ledger, tax, closer, notifier, config::settings, startupLog());
 
         if (VaultHook.register(this, new VaultEconomy(ledger, debts, directory, config::settings))) {
             getLogger().info("Civics registered as the Vault economy provider.");
@@ -257,14 +246,20 @@ public final class CivicsPlugin extends JavaPlugin {
         return new Economy(ledger, debts, tax, closer, bank, money);
     }
 
-    /** E§2.4: a configured rate that differs from the locked one is ignored, with a warning. */
-    private void warnIfRateDiffers(Ledger ledger) {
-        long locked = ledger.rate();
-        long configured = config.settings().economy().rate();
-        if (locked > 0 && locked != configured) {
-            getLogger().warning("config.yml sets the exchange rate to " + configured + " but " + locked
-                + " per diamond is locked in and still applies. Use /civics admin rate while every balance is zero.");
-        }
+    private EconomyStartup.Log startupLog() {
+        return new EconomyStartup.Log() {
+            @Override public void info(String message) {
+                getLogger().info(message);
+            }
+
+            @Override public void warn(String message) {
+                getLogger().warning(message);
+            }
+
+            @Override public void error(String message) {
+                getLogger().severe(message);
+            }
+        };
     }
 
     /** E§6.4: Purpur's AFK when the server has it and a timeout is set (in auto mode), else the internal check. */

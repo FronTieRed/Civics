@@ -45,15 +45,25 @@ public final class Listeners implements Listener {
         this.onQuit = onQuit;
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onJoin(PlayerJoinEvent event) {
+    /**
+     * First of all join handlers (LOWEST): the directory learns the name, then any interrupted bank action is settled
+     * against the inventory as it was loaded, before another plugin's join handler can change it.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onJoinFirst(PlayerJoinEvent event) {
         Player p = event.getPlayer();
         ctx.directory().seen(p.getUniqueId(), p.getName());
         if (ctx.economy()) {
             recover(p);
-            if (Ctx.isAdmin(p)) {
-                warnAdmin(p, ctx.money());
-            }
+        }
+    }
+
+    /** Last (MONITOR): admin warnings and the inbox hint, which then includes any recovery message. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Player p = event.getPlayer();
+        if (ctx.economy() && Ctx.isAdmin(p)) {
+            warnAdmin(p, ctx.money());
         }
         int unread = ctx.notifier().unread(p.getUniqueId()).size();
         if (unread > 0) {

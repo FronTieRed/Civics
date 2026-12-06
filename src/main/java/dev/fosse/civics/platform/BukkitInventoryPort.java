@@ -12,7 +12,8 @@ import org.bukkit.inventory.PlayerInventory;
  * hotbar) are read or changed, never armour or the offhand. Main thread only.
  *
  * <p>{@link #save()} is {@code Player#saveData()}: it exists in the Paper API (checked with javap on
- * paper-api 26.3) and writes the player file on the calling thread.
+ * paper-api 26.3). That it writes the player file synchronously, on the calling thread, is unverified (the API jar
+ * does not show it); recovery still settles a lost write as long as the file holds the before or the after state.
  */
 public final class BukkitInventoryPort implements InventoryPort {
     /** Main inventory plus hotbar: slots 0..35 of a player inventory. */

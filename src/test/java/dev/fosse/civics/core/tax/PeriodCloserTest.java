@@ -340,6 +340,38 @@ class PeriodCloserTest {
         assertEquals(0, cnt("SELECT COUNT(*) FROM skipped_salaries"));
     }
 
+    @Test void aLongCatchUpClosesAtMostOneHundredPeriodsPerCall() {
+        clock.advance(ofDays(7 * 300)); // periods 0..299 have ended
+        closer.processDue();
+        assertEquals(99, lastClosed());
+        closer.processDue();
+        assertEquals(199, lastClosed());
+        closer.processDue();
+        assertEquals(299, lastClosed());
+        closer.processDue();
+        assertEquals(299, lastClosed(), "nothing left to close");
+    }
+
+    @Test void numberingThatWentBackwardsClosesNothingAndWarnsOnce() {
+        List<String> warnings = new java.util.ArrayList<>();
+        closer.onWarning(warnings::add);
+        setRates(10, 0, 0, 0, 0);
+        fund(A, 110);
+        active(A, 60);
+        db.run(c -> {
+            try (var ps = c.prepareStatement("UPDATE economy_meta SET last_closed_period = 50 WHERE id = 1")) {
+                ps.executeUpdate(); // as if tax-period had been lengthened after 51 periods had closed
+            }
+        });
+        clock.advance(ofDays(7));
+        closer.processDue();
+        closer.processDue();
+        assertEquals(50, lastClosed(), "nothing changes");
+        assertEquals(110, bal(A));
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("tax-period or tax-anchor"), warnings.get(0));
+    }
+
     @Test void closingIsIdempotent() {
         setRates(10, 0, 0, 0, 0);
         fund(A, 110);
