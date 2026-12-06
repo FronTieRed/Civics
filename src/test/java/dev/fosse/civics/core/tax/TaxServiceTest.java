@@ -169,6 +169,29 @@ class TaxServiceTest {
         assertEquals(List.of("flat", "10"), notifier.announcements.get(0).args());
     }
 
+    @Test void announceClampsDoesNotRepeatTheSameClampsAtEveryStartOrReload() {
+        clock.set("2026-01-07T00:00:00Z");
+        assertTrue(tax.set(L, rates(20)).ok());
+        notifier.announcements.clear();
+        Settings d = Settings.defaults();
+        settings.set(withEconomy(d, economy(d.economy(), d.economy().rateNotice(), 10, 500, 1000, 50)));
+        tax.announceClamps();
+        tax.announceClamps(); // a reload
+        tax.announceClamps(); // a restart
+        assertEquals(1, notifier.announcements.size());
+
+        settings.set(withEconomy(d, economy(d.economy(), d.economy().rateNotice(), 8, 500, 1000, 50)));
+        tax.announceClamps(); // the cap changed: announced again
+        assertEquals(2, notifier.announcements.size());
+        assertEquals(List.of("flat", "8"), notifier.announcements.get(1).args());
+
+        settings.set(withEconomy(d, economy(d.economy(), d.economy().rateNotice(), 50, 500, 1000, 50)));
+        tax.announceClamps(); // no clamp any more
+        settings.set(withEconomy(d, economy(d.economy(), d.economy().rateNotice(), 8, 500, 1000, 50)));
+        tax.announceClamps(); // the same clamp back again after it was lifted
+        assertEquals(3, notifier.announcements.size());
+    }
+
     @Test void negativeValueIsRefusedWithField() {
         Outcome o = tax.set(L, new TaxRates(0, 0, -1, 0, 0, 0));
         assertFalse(o.ok());

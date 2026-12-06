@@ -109,7 +109,7 @@ The Charter (`charter.yml`, owner only) limits what the Leader can set:
 
 The Leader's screens never offer more than the cap.
 
-If the owner **lowers** a cap below a rate that is already set (in force now or waiting to take effect), the stored rate is limited to the new cap for every period that is not closed yet. This is announced to all citizens when the server starts and after `/civics admin reload`, once per affected rate, for example "The stored wealth exceeds the Charter cap and is limited to 300." (Percentages in this message are in hundredths of a percent: 300 is 3.00%.)
+If the owner **lowers** a cap below a rate that is already set (in force now or waiting to take effect), the stored rate is limited to the new cap for every period that is not closed yet. This is announced to all citizens when the server starts or `/civics admin reload` runs and finds a new limit, once per affected rate (a limit already announced is not announced again at the next start or reload), for example "The stored wealth exceeds the Charter cap and is limited to 300." (Percentages in this message are in hundredths of a percent: 300 is 3.00%.)
 
 ## Activity and AFK
 
@@ -154,7 +154,7 @@ On Purpur, "active" means whatever Purpur considers not idle. A player who keeps
 At every start, Civics checks the books: all balances together must equal all money ever created (deposits, admin additions) minus all money destroyed (withdrawals, admin removals).
 
 - If they match, the log says `Civics money audit passed: N units in circulation.`
-- If they do not, the server keeps running. The error is logged, written to the public record, and every admin is warned each time they log in until it is fixed.
+- If they do not, the server keeps running. The error is logged at every start, written to the public record once (again only if the figures change), and every admin is warned each time they log in until it is fixed.
 
 A mismatch means something outside Civics changed the database. Restore `civics.db` from a backup, or correct the difference with an admin adjustment once you know where it came from.
 

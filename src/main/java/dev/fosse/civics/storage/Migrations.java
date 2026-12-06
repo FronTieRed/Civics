@@ -47,7 +47,10 @@ public final class Migrations {
         "CREATE TABLE debts(id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, origin TEXT, origin_ref TEXT,"
             + " remaining INTEGER CHECK(remaining >= 0), created_at INTEGER)",
         "CREATE TABLE economy_meta(id INTEGER PRIMARY KEY CHECK(id = 1), rate INTEGER,"
-            + " anchor_shift_ms INTEGER DEFAULT 0, last_closed_period INTEGER)",
+            + " anchor_shift_ms INTEGER DEFAULT 0, last_closed_period INTEGER,"
+            // announced_clamps: the "field:cap" list last announced; audit_mismatch: "balances,minted,burned" last
+            // written to the public record (NULL once the audit passes)
+            + " announced_clamps TEXT, audit_mismatch TEXT)",
         "INSERT INTO economy_meta(id, rate, anchor_shift_ms, last_closed_period) VALUES(1, NULL, 0, NULL)",
         "CREATE TABLE tax_rates(effective_period INTEGER PRIMARY KEY, flat INTEGER, wealth_bp INTEGER,"
             + " fee_bp INTEGER, salary_leader INTEGER, salary_judge INTEGER, salary_police INTEGER,"

@@ -11,6 +11,8 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -159,17 +161,38 @@ public final class TaxService {
         long current = currentPeriod();
         TaxRates inForce = db.tx(c -> storedRates(c, "effective_period <= ? ORDER BY effective_period DESC", current));
         TaxRates ahead = db.tx(c -> storedRates(c, "effective_period > ? ORDER BY effective_period DESC", current));
-        announceIfOver("flat", Math.max(inForce.flat(), ahead.flat()), e.maxFlatTax());
-        announceIfOver("wealth", Math.max(inForce.wealthBp(), ahead.wealthBp()), e.maxWealthBp());
-        announceIfOver("fee", Math.max(inForce.feeBp(), ahead.feeBp()), e.maxBankFeeBp());
-        announceIfOver("salary-leader", Math.max(inForce.salaryLeader(), ahead.salaryLeader()), e.maxSalary());
-        announceIfOver("salary-judge", Math.max(inForce.salaryJudge(), ahead.salaryJudge()), e.maxSalary());
-        announceIfOver("salary-police", Math.max(inForce.salaryPolice(), ahead.salaryPolice()), e.maxSalary());
+        List<String> clamps = new ArrayList<>();
+        addIfOver(clamps, "flat", Math.max(inForce.flat(), ahead.flat()), e.maxFlatTax());
+        addIfOver(clamps, "wealth", Math.max(inForce.wealthBp(), ahead.wealthBp()), e.maxWealthBp());
+        addIfOver(clamps, "fee", Math.max(inForce.feeBp(), ahead.feeBp()), e.maxBankFeeBp());
+        addIfOver(clamps, "salary-leader", Math.max(inForce.salaryLeader(), ahead.salaryLeader()), e.maxSalary());
+        addIfOver(clamps, "salary-judge", Math.max(inForce.salaryJudge(), ahead.salaryJudge()), e.maxSalary());
+        addIfOver(clamps, "salary-police", Math.max(inForce.salaryPolice(), ahead.salaryPolice()), e.maxSalary());
+        // Only a clamp not in the set announced last time is announced, so a restart or reload does not repeat it.
+        db.run(c -> {
+            String last;
+            try (PreparedStatement ps = c.prepareStatement("SELECT announced_clamps FROM economy_meta WHERE id = 1");
+                 ResultSet rs = ps.executeQuery()) {
+                last = rs.next() ? rs.getString(1) : null;
+            }
+            List<String> announced = last == null || last.isEmpty() ? List.of() : List.of(last.split(","));
+            for (String clamp : clamps) {
+                if (!announced.contains(clamp)) {
+                    int colon = clamp.indexOf(':');
+                    notifier.announce("tax.clamped", clamp.substring(0, colon), clamp.substring(colon + 1));
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE economy_meta SET announced_clamps = ? WHERE id = 1")) {
+                ps.setString(1, String.join(",", clamps));
+                ps.executeUpdate();
+            }
+        });
     }
 
-    private void announceIfOver(String field, long stored, long cap) {
+    private static void addIfOver(List<String> clamps, String field, long stored, long cap) {
         if (stored > cap) {
-            notifier.announce("tax.clamped", field, Long.toString(cap));
+            clamps.add(field + ":" + cap);
         }
     }
 

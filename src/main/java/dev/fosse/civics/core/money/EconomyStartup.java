@@ -38,8 +38,10 @@ public final class EconomyStartup {
             long backed = audit.minted() - audit.burned();
             log.error("Civics money audit FAILED: balances add up to " + audit.balances()
                 + " but minted minus burned is " + backed + ". Admins are warned at login.");
+        }
+        if (ledger.rememberAudit(audit)) { // the public record gets a mismatch once, not at every start
             notifier.record(RecordType.ADMIN, null, "admin.audit-mismatch-record",
-                String.valueOf(audit.balances()), String.valueOf(backed));
+                String.valueOf(audit.balances()), String.valueOf(audit.minted() - audit.burned()));
         }
         warnIfRateDiffers(ledger, settings, log);
         return audit;

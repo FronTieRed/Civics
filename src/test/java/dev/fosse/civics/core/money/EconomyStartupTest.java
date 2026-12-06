@@ -127,6 +127,25 @@ class EconomyStartupTest {
             "balances and minted minus burned in the record");
     }
 
+    @Test void theSameAuditMismatchIsRecordedOnceButLoggedAtEveryStart() {
+        sql("UPDATE accounts SET balance = balance + 7 WHERE id = 'TREASURY'");
+        EconomyStartup.run(ledger, tax, closer, notifier, () -> settings, log);
+        EconomyStartup.run(ledger, tax, closer, notifier, () -> settings, log);
+        assertEquals(1, notifier.records.size());
+        assertEquals(2, events.stream().filter(e -> e.startsWith("error ")).count());
+
+        sql("UPDATE accounts SET balance = balance + 1 WHERE id = 'TREASURY'"); // a different mismatch
+        EconomyStartup.run(ledger, tax, closer, notifier, () -> settings, log);
+        assertEquals(2, notifier.records.size());
+        assertEquals(List.of("8", "0"), notifier.records.get(1).args());
+
+        sql("UPDATE accounts SET balance = 0 WHERE id = 'TREASURY'"); // fixed: passes
+        EconomyStartup.run(ledger, tax, closer, notifier, () -> settings, log);
+        sql("UPDATE accounts SET balance = 8 WHERE id = 'TREASURY'"); // the same figures again later
+        EconomyStartup.run(ledger, tax, closer, notifier, () -> settings, log);
+        assertEquals(3, notifier.records.size());
+    }
+
     @Test void rateWarningOnlyWhenTheLockedRateDiffers() {
         EconomyStartup.warnIfRateDiffers(ledger, () -> settings, log);
         ledger.lockRate(10);

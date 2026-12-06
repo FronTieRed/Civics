@@ -105,6 +105,30 @@ public final class Ledger {
             scalar(c, "SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE to_id = 'WORLD'")));
     }
 
+    /**
+     * Remembers the result of a startup audit. Returns true when the audit failed with figures other than the last
+     * failure remembered, so that the same mismatch goes into the public record once, not at every start. A passing
+     * audit forgets the last failure.
+     */
+    public boolean rememberAudit(Audit audit) {
+        String figures = audit.ok() ? null : audit.balances() + "," + audit.minted() + "," + audit.burned();
+        return db.tx(c -> {
+            String last;
+            try (PreparedStatement ps = c.prepareStatement("SELECT audit_mismatch FROM economy_meta WHERE id = 1");
+                 ResultSet rs = ps.executeQuery()) {
+                last = rs.next() ? rs.getString(1) : null;
+            }
+            if (java.util.Objects.equals(last, figures)) {
+                return false;
+            }
+            try (PreparedStatement ps = c.prepareStatement("UPDATE economy_meta SET audit_mismatch = ? WHERE id = 1")) {
+                ps.setString(1, figures);
+                ps.executeUpdate();
+            }
+            return figures != null;
+        });
+    }
+
     /** The locked exchange rate (units per diamond), or 0 while none has been locked yet. */
     public long rate() {
         return db.tx(c -> scalar(c, "SELECT COALESCE(rate, 0) FROM economy_meta WHERE id = 1"));
