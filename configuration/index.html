@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A player-run government for a small crossplay Paper server.">
+        <meta name="description" content="A player-run government and diamond-backed economy for a small crossplay Paper or Purpur server.">
       
       
       
@@ -326,6 +326,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#economy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Economy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#groups" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -432,6 +443,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../bank-and-money/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bank and money
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../taxes-and-treasury/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Taxes and treasury
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../commands/" class="md-nav__link">
         
   
@@ -467,6 +532,33 @@
     
   
     Crossplay check (phase 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crossplay-check-phase-2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crossplay check (phase 2)
   
 
     
@@ -516,6 +608,17 @@
   
     <nav class="md-nav" aria-label="config.yml">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#economy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Economy
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#groups" class="md-nav__link">
@@ -700,6 +803,79 @@
 </tr>
 </tbody>
 </table>
+<h3 id="economy">Economy<a class="headerlink" href="#economy" title="Permanent link">&para;</a></h3>
+<p>See <a href="../bank-and-money/">Bank and money</a> and <a href="../taxes-and-treasury/">Taxes and treasury</a> for what these do.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>modules.economy</code></td>
+<td><code>true</code></td>
+<td>Switches the whole economy on or off. <strong>Needs a restart.</strong> When off, nothing of the economy runs and balances stay in the database untouched; the money menus and commands disappear and Civics does not register with Vault. Turning it off with a reload hides the menus and stops tax collection at once, but restart to finish the switch.</td>
+</tr>
+<tr>
+<td><code>currency-singular</code></td>
+<td><code>Credit</code></td>
+<td>The currency name for 1.</td>
+</tr>
+<tr>
+<td><code>currency-plural</code></td>
+<td><code>Credits</code></td>
+<td>The currency name for any other amount.</td>
+</tr>
+<tr>
+<td><code>rate</code></td>
+<td><code>10</code></td>
+<td>Units per diamond. <strong>Locked after the first deposit</strong>: a different value later is ignored with a warning; use <code>/civics admin rate</code> instead. At least 1.</td>
+</tr>
+<tr>
+<td><code>bank-reach</code></td>
+<td><code>5</code></td>
+<td>How many blocks from a bank block still count as "at the bank" for deposit and withdraw. At least 1.</td>
+</tr>
+<tr>
+<td><code>tax-period</code></td>
+<td><code>7d</code></td>
+<td>Length of a tax period. Set it before the first start with the economy on and never change it afterwards: it renumbers the periods (see <a href="../taxes-and-treasury/#tax-periods">Tax periods</a>).</td>
+</tr>
+<tr>
+<td><code>tax-anchor</code></td>
+<td><code>2026-01-05T00:00:00Z</code></td>
+<td>The instant periods are counted from (a Monday 00:00 UTC), in ISO-8601 UTC form. Same rule as <code>tax-period</code>.</td>
+</tr>
+<tr>
+<td><code>rate-notice</code></td>
+<td><code>24h</code></td>
+<td>How long before a tax or salary change takes effect: at the first period that starts at least this long after the change.</td>
+</tr>
+<tr>
+<td><code>activity-threshold</code></td>
+<td><code>60m</code></td>
+<td>Active time a citizen needs in a period to be taxed, and an office holder to be paid.</td>
+</tr>
+<tr>
+<td><code>afk-source</code></td>
+<td><code>auto</code></td>
+<td>Where AFK status comes from: <code>auto</code>, <code>purpur</code> or <code>internal</code>. See <a href="../taxes-and-treasury/#activity-and-afk">Activity and AFK</a>. A reload applies it.</td>
+</tr>
+<tr>
+<td><code>idle-after</code></td>
+<td><code>5m</code></td>
+<td>For the internal AFK check: idle time before a player counts as AFK.</td>
+</tr>
+<tr>
+<td><code>activity-flush</code></td>
+<td><code>30s</code></td>
+<td>How often active time is written to the database. A crash loses at most this much. Read at start.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="groups">groups<a class="headerlink" href="#groups" title="Permanent link">&para;</a></h3>
 <p>How the LuckPerms groups look. Civics creates each group <strong>only if it does not exist yet</strong>, with this prefix and weight. After that, change the group in LuckPerms itself (<code>/lp group civics_leader meta ...</code>). Editing these keys later does not change a group that already exists.</p>
 <table>
@@ -778,8 +954,34 @@
 <td><code>24h</code></td>
 <td>How much longer voting runs (once) when fewer than <code>min-turnout</code> votes were cast.</td>
 </tr>
+<tr>
+<td><code>max-flat-tax</code></td>
+<td><code>20</code></td>
+<td>The highest flat tax per period the Leader may set.</td>
+</tr>
+<tr>
+<td><code>max-wealth-tax</code></td>
+<td><code>5</code></td>
+<td>The highest wealth tax, in percent with at most two decimals (<code>2.5</code> means 2.50%).</td>
+</tr>
+<tr>
+<td><code>max-bank-fee</code></td>
+<td><code>10</code></td>
+<td>The highest bank fee, in percent with at most two decimals.</td>
+</tr>
+<tr>
+<td><code>max-salary</code></td>
+<td><code>50</code></td>
+<td>The highest salary per office per period.</td>
+</tr>
+<tr>
+<td><code>leader-self-grant</code></td>
+<td><code>false</code></td>
+<td>Whether the Leader may grant treasury money to themself.</td>
+</tr>
 </tbody>
 </table>
+<p>Lowering a money cap below a rate that is already set limits that rate to the new cap for every period not yet closed, and announces it to all citizens at start and after a reload. See <a href="../taxes-and-treasury/#charter-caps">Charter caps</a>.</p>
 <div class="admonition tip">
 <p class="admonition-title">Testing a whole election quickly</p>
 <p>Set <code>nominations: 1m</code>, <code>voting: 1m</code> and <code>runoff: 1m</code> in <code>charter.yml</code>, then run <code>/civics admin reload</code>.

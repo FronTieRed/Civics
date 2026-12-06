@@ -1,0 +1,1006 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A player-run government and diamond-backed economy for a small crossplay Paper or Purpur server.">
+      
+      
+      
+        <link rel="canonical" href="https://frontiered.github.io/Civics/bank-and-money/">
+      
+      
+        <link rel="prev" href="../town-hall-and-lectern/">
+      
+      
+        <link rel="next" href="../taxes-and-treasury/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Bank and money - Civics</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#bank-and-money" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Civics" class="md-header__button md-logo" aria-label="Civics" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Civics
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Bank and money
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Civics" class="md-nav__button md-logo" aria-label="Civics" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Civics
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-election/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The first election
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../town-hall-and-lectern/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Town Hall and law lectern
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bank and money
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bank and money
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-exchange-rate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The exchange rate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bank-blocks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bank blocks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-diamonds-count" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which diamonds count
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deposit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deposit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#withdraw" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Withdraw
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Withdraw">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-bank-fee" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The bank fee
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pay" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pay
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#debt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Debt
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interrupted-bank-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interrupted bank actions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Interrupted bank actions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#disputed-bank-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disputed bank actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#money-from-other-plugins-vault" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Money from other plugins (Vault)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#admin-adjusting-a-balance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Admin: adjusting a balance
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../taxes-and-treasury/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Taxes and treasury
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands and permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crossplay-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crossplay check (phase 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crossplay-check-phase-2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crossplay check (phase 2)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-exchange-rate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The exchange rate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bank-blocks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bank blocks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-diamonds-count" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which diamonds count
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deposit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deposit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#withdraw" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Withdraw
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Withdraw">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-bank-fee" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The bank fee
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pay" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pay
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#debt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Debt
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interrupted-bank-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interrupted bank actions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Interrupted bank actions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#disputed-bank-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disputed bank actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#money-from-other-plugins-vault" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Money from other plugins (Vault)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#admin-adjusting-a-balance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Admin: adjusting a balance
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="bank-and-money">Bank and money<a class="headerlink" href="#bank-and-money" title="Permanent link">&para;</a></h1>
+<p>Phase 2 adds a currency backed by diamonds. Players bring diamonds to a bank and get money for them, pay each other, and take diamonds out again. The government taxes and pays salaries from a treasury; that side is on <a href="../taxes-and-treasury/">Taxes and treasury</a>.</p>
+<p>The currency is called <strong>Credit</strong> / <strong>Credits</strong> by default (<code>currency-singular</code> and <code>currency-plural</code> in <code>config.yml</code>). Amounts are always whole numbers.</p>
+<p>Everything here is in the <strong>Bank &amp; money</strong> menu (main menu, after "Law book") and has a command as well. See <a href="../commands/#money">Commands and permissions</a>.</p>
+<h2 id="the-exchange-rate">The exchange rate<a class="headerlink" href="#the-exchange-rate" title="Permanent link">&para;</a></h2>
+<p>One diamond is worth <code>rate</code> units, 10 by default.</p>
+<ul>
+<li>The rate is stored in the database the moment the first deposit happens. After that, the <code>rate</code> in <code>config.yml</code> no longer counts. If you change it anyway, Civics keeps the stored rate, logs a warning at start and on reload, and warns admins when they log in.</li>
+<li>To change the stored rate, use <code>/civics admin rate &lt;new&gt;</code>. This only works while <strong>every</strong> balance is zero, including the treasury. Otherwise the money already out there would suddenly be backed by a different number of diamonds.</li>
+<li>The Treasury page in the public record shows the rate in force.</li>
+</ul>
+<h2 id="bank-blocks">Bank blocks<a class="headerlink" href="#bank-blocks" title="Permanent link">&para;</a></h2>
+<p>A bank is any block an admin marks. There can be as many as you like.</p>
+<ol>
+<li>Look at the block (within 5 blocks).</li>
+<li>Run <code>/civics admin set bank</code>, or use <strong>Admin → Set / unset bank → Set bank</strong>.</li>
+</ol>
+<p>To remove one, look at it and run <code>/civics admin unset bank</code> (or <strong>Unset bank</strong> in the same menu). A bank block that is broken, burnt or blown up simply stops being a bank; nothing else happens, and no money is touched.</p>
+<p>Right-clicking a bank block (tapping it on Bedrock) opens the Bank &amp; money menu instead of using the block.</p>
+<p><strong>Deposit and Withdraw only work near a bank:</strong> within <code>bank-reach</code> blocks (5 by default) of any bank block, in the same world. Away from a bank both buttons stay in the menu, greyed out with "Go to a bank", so Java and Bedrock players see the same list. The commands answer the same way. Balance, Pay and My debt work anywhere.</p>
+<h2 id="which-diamonds-count">Which diamonds count<a class="headerlink" href="#which-diamonds-count" title="Permanent link">&para;</a></h2>
+<p>Only <strong>plain diamonds</strong>: the normal diamond item with nothing added. A renamed diamond, or one with lore or other data, is left alone and never counted, because a withdrawal could not give that exact item back. Diamond blocks are not accepted; craft them back into diamonds first.</p>
+<p>Only the main inventory and the hotbar are used. Armour slots and the offhand are never counted, emptied or filled.</p>
+<h2 id="deposit">Deposit<a class="headerlink" href="#deposit" title="Permanent link">&para;</a></h2>
+<p><strong>Bank &amp; money → Deposit</strong>, or <code>/civics deposit [diamonds]</code>.</p>
+<ol>
+<li>Pick how many diamonds (at most what you hold; there is an "All" button).</li>
+<li>The confirm screen shows the diamonds and what you get for them.</li>
+<li>On <strong>Yes</strong>, Civics checks everything again (you are still at a bank, you still hold the diamonds), takes the diamonds and credits the money.</li>
+</ol>
+<p>If you owe a debt, the deposit pays it off first (see <a href="#debt">Debt</a>).</p>
+<h2 id="withdraw">Withdraw<a class="headerlink" href="#withdraw" title="Permanent link">&para;</a></h2>
+<p><strong>Bank &amp; money → Withdraw</strong>, or <code>/civics withdraw [diamonds]</code>.</p>
+<ol>
+<li>Pick how many diamonds. The most you can pick is what both your balance and your free inventory space allow.</li>
+<li>The confirm screen shows the diamonds, their value, the <strong>bank fee</strong> and the total that leaves your balance.</li>
+<li>On <strong>Yes</strong>, Civics checks everything again and gives you the diamonds.</li>
+</ol>
+<p>A withdrawal is refused, before anything changes, when:</p>
+<ul>
+<li>your inventory has no room for that many diamonds (free slots and the room left in stacks of plain diamonds both count). <strong>Nothing is ever dropped on the ground.</strong></li>
+<li>your balance is below the value plus the fee.</li>
+</ul>
+<h3 id="the-bank-fee">The bank fee<a class="headerlink" href="#the-bank-fee" title="Permanent link">&para;</a></h3>
+<p>Everyone pays it, citizen or not. The fee is <code>floor(value × fee %)</code>, on top of the withdrawal, and goes to the treasury. The Leader sets the percentage, within the Charter cap (<code>max-bank-fee</code>); it starts at 0.</p>
+<p>The fee that counts is the one in force when you press <strong>Yes</strong>. If the fee (or the rate) changed while the confirm screen was open, nothing is withdrawn: the confirm screen opens again with the new figures, so you never pay a fee you were not shown.</p>
+<h2 id="pay">Pay<a class="headerlink" href="#pay" title="Permanent link">&para;</a></h2>
+<p><strong>Bank &amp; money → Pay</strong>, or <code>/civics pay [player] [amount]</code>.</p>
+<ul>
+<li>You can pay anyone who has ever joined the server, online or offline. Not yourself, at least 1, at most your balance.</li>
+<li><code>/civics pay &lt;player&gt; &lt;amount&gt;</code> takes the name of an online player. For an offline player, type <code>/civics pay</code> and pick them from the list.</li>
+<li>Every payment ends in a confirm screen.</li>
+<li>An offline recipient finds the payment in their inbox.</li>
+</ul>
+<p>Balances are private. A player only ever sees their own; the payer never sees the recipient's balance. Admins can read any balance (that is not logged) and adjust one (that is logged publicly).</p>
+<h2 id="debt">Debt<a class="headerlink" href="#debt" title="Permanent link">&para;</a></h2>
+<p>A debt appears when a citizen cannot pay the flat tax in full. It is a record of what is owed, not money.</p>
+<ul>
+<li><strong>Every</strong> credit to a player who owes something pays the debt first, oldest first: deposits, payments received, salaries, grants, and money paid in by other plugins. The player is told how much went to the debt and what is left.</li>
+<li><strong>My debt</strong> in the bank menu (or <code>/civics debt</code>) shows what you owe. <strong>Repay</strong> (or <code>/civics repay [amount]</code>) pays some of it from your balance. In practice there is rarely money to repay with, because incoming money already went to the debt first.</li>
+<li>A citizen who owes money <strong>cannot leave citizenship</strong>.</li>
+<li>Debt is never punished by Civics itself. Who can see it: the debtor, the Police and the Leader (<code>/civics debtors</code>).</li>
+</ul>
+<h2 id="interrupted-bank-actions">Interrupted bank actions<a class="headerlink" href="#interrupted-bank-actions" title="Permanent link">&para;</a></h2>
+<p>The database and the player's saved inventory are two separate files. Civics writes a journal line before it moves any diamonds and settles that line when both sides are done, so a crash in the middle never leaves half a deposit or half a withdrawal.</p>
+<p><strong>If the server stops in the middle</strong> (a crash, a killed process, a power cut), Civics finishes the job the next time that player logs in, before they can do anything else:</p>
+<ul>
+<li>If the diamonds never moved, the action is <strong>cancelled</strong>: nothing changed, and a withdrawal's money is returned. The player sees "did not finish and was cancelled".</li>
+<li>If the diamonds did move, the action is <strong>completed</strong>: the deposit is credited, or the withdrawal is finished. The player sees "has been completed".</li>
+</ul>
+<p>A withdrawal that is cancelled gets its full money back. That refund is not taken by a debt, because it never left the player's balance as far as the books are concerned.</p>
+<p><strong>Until then, the bank is closed to that player.</strong> While an interrupted action of theirs is open, every bank button is greyed out with "An interrupted bank action of yours is still open. It is settled when you next log in." Logging out and in again settles it.</p>
+<h3 id="disputed-bank-actions">Disputed bank actions<a class="headerlink" href="#disputed-bank-actions" title="Permanent link">&para;</a></h3>
+<p>If the saved inventory shows neither the count before nor the count after the action, Civics does not guess. It marks the action <strong>disputed</strong>, moves no money, tells the player that an admin will settle it, and writes a line in the public record, for example:</p>
+<blockquote>
+<p>Bank action #12 of Alex (deposit, 5 diamonds) was disputed: 3 diamonds found, expected 10 or 5.</p>
+</blockquote>
+<p>This should never happen. If it does:</p>
+<ol>
+<li>Admins are told when it happens and again every time they log in while a disputed action is open.</li>
+<li>Look at the player's inventory and the record line, and decide whether the diamonds moved.</li>
+<li>Settle it in <strong>Admin → Disputed bank actions</strong>, or with <code>/civics admin journal &lt;id&gt; complete</code> or <code>/civics admin journal &lt;id&gt; void</code>:<ul>
+<li><strong>complete</strong>: treat it as finished. A deposit is credited; a withdrawal's reserved money is spent and its fee goes to the treasury.</li>
+<li><strong>void</strong>: treat it as if it never happened. A deposit credits nothing; a withdrawal's reserved money goes back to the player.</li>
+</ul>
+</li>
+<li>If the inventory itself is wrong, fix the items by hand (for example with <code>/give</code> or <code>/clear</code>). Civics never changes items when it settles a dispute.</li>
+</ol>
+<p>Settling is recorded publicly as an admin action.</p>
+<h2 id="money-from-other-plugins-vault">Money from other plugins (Vault)<a class="headerlink" href="#money-from-other-plugins-vault" title="Permanent link">&para;</a></h2>
+<p>With VaultUnlocked (2.x) installed, Civics registers as the server's economy, so other plugins (shops, jobs, rewards) use the same balances. Classic Vault 1.7 alone is not enough: Civics runs without registering and logs a warning.</p>
+<ul>
+<li>Money another plugin <strong>pays out</strong> to a player comes from the treasury. When the treasury is empty, the payment fails with a clear reason and that plugin decides what to do.</li>
+<li>Money another plugin <strong>takes</strong> from a player goes to the treasury.</li>
+<li>Nothing is created or destroyed this way. Amounts with decimals are refused.</li>
+<li>Only players who have joined the server have an account. A payment to or from anyone else fails with "Unknown player".</li>
+<li>Both kinds of movement are listed in the treasury ledger with the plugin's name.</li>
+</ul>
+<h2 id="admin-adjusting-a-balance">Admin: adjusting a balance<a class="headerlink" href="#admin-adjusting-a-balance" title="Permanent link">&para;</a></h2>
+<p><code>/civics admin balance &lt;player|treasury&gt;</code> shows a balance. <code>/civics admin balance &lt;player|treasury&gt; &lt;±amount&gt; &lt;reason&gt;</code> (or <strong>Admin → Adjust balance</strong>) adds or removes money after a confirm screen. This and the bank are the only two ways money is created or destroyed.</p>
+<ul>
+<li>A removal cannot take more than the balance.</li>
+<li>No adjustment may be larger than 1,000,000,000,000,000 (10^15), or push a balance above it.</li>
+<li>Every adjustment is written to the public record and the treasury ledger, marked as an admin override, with the reason.</li>
+<li>The player is told.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

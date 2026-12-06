@@ -1,0 +1,1141 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A player-run government and diamond-backed economy for a small crossplay Paper or Purpur server.">
+      
+      
+      
+        <link rel="canonical" href="https://frontiered.github.io/Civics/taxes-and-treasury/">
+      
+      
+        <link rel="prev" href="../bank-and-money/">
+      
+      
+        <link rel="next" href="../commands/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Taxes and treasury - Civics</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#taxes-and-treasury" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Civics" class="md-header__button md-logo" aria-label="Civics" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Civics
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Taxes and treasury
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Civics" class="md-nav__button md-logo" aria-label="Civics" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Civics
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-election/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The first election
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../town-hall-and-lectern/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Town Hall and law lectern
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bank-and-money/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bank and money
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Taxes and treasury
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Taxes and treasury
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-treasury" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The treasury
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tax-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tax periods
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tax periods">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pause" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pause
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-is-taxed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who is taxed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-three-taxes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three taxes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#salaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Salaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#grants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grants
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-notice-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The notice rule
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#charter-caps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Charter caps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#activity-and-afk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Activity and AFK
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Activity and AFK">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-afk-comes-from-afk-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where AFK comes from: afk-source
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#setting-up-purpurs-idle-timeout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting up Purpur's idle timeout
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-money-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The money audit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#admin-the-exchange-rate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Admin: the exchange rate
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands and permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crossplay-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crossplay check (phase 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crossplay-check-phase-2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crossplay check (phase 2)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-treasury" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The treasury
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tax-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tax periods
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tax periods">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pause" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pause
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-is-taxed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who is taxed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-three-taxes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three taxes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#salaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Salaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#grants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grants
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-notice-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The notice rule
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#charter-caps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Charter caps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#activity-and-afk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Activity and AFK
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Activity and AFK">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-afk-comes-from-afk-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where AFK comes from: afk-source
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#setting-up-purpurs-idle-timeout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting up Purpur's idle timeout
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-money-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The money audit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#admin-the-exchange-rate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Admin: the exchange rate
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="taxes-and-treasury">Taxes and treasury<a class="headerlink" href="#taxes-and-treasury" title="Permanent link">&para;</a></h1>
+<p>The government has a treasury. The Leader fills it with taxes and spends it on salaries and grants, within the limits of the Charter. Everything the treasury does is public.</p>
+<p>For the bank, payments and debt, see <a href="../bank-and-money/">Bank and money</a>.</p>
+<h2 id="the-treasury">The treasury<a class="headerlink" href="#the-treasury" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>In:</strong> flat tax, wealth tax, bank fees, debt repayments, money other plugins take from players (Vault), admin additions.</li>
+<li><strong>Out:</strong> salaries, grants, money other plugins pay to players (Vault), admin removals.</li>
+<li>It can never go below zero.</li>
+</ul>
+<p>The <strong>Treasury</strong> page (<strong>Public record → Treasury</strong>, or <code>/civics treasury</code>) shows the balance, the exchange rate, the rates in force now and any change that is waiting to take effect. The <strong>Treasury ledger</strong> (<code>/civics ledger</code>) lists the movements, newest first:</p>
+<table>
+<thead>
+<tr>
+<th>Shown per person</th>
+<th>Shown as one line per period (number of payers and total)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flat tax, salaries (and skipped salaries), grants with the Leader's reason, money paid in and out by other plugins with the plugin's name, admin additions and removals with the reason</td>
+<td>Wealth tax, bank fees, debt repayments</td>
+</tr>
+</tbody>
+</table>
+<p>Wealth tax, bank fees and debt repayments are added up per period because a line per person would reveal balances and debts, which are private.</p>
+<h2 id="tax-periods">Tax periods<a class="headerlink" href="#tax-periods" title="Permanent link">&para;</a></h2>
+<p>Taxes are collected and salaries paid once per <strong>period</strong>: 7 days by default (<code>tax-period</code>), counted from <code>tax-anchor</code>, which is a Monday 00:00 UTC by default. Period boundaries are fixed instants in UTC, so daylight saving time never moves them.</p>
+<p>When a period ends, Civics closes it within a second. Periods that ended while the server was down are closed in order when it starts again. Nobody can have been active in a period the server missed completely, so such a period collects nothing and pays nothing.</p>
+<p>On the very first start with the economy, Civics starts counting from the current period. It never goes back and taxes periods from before the economy existed.</p>
+<div class="admonition warning">
+<p class="admonition-title">Set <code>tax-period</code> and <code>tax-anchor</code> once, before the first start with the economy on</p>
+<p>These two settings decide which numbered period an instant belongs to. Changing either after the economy has started renumbers every period:</p>
+<ul>
+<li><strong>Shorter period (or an earlier anchor):</strong> the current period number jumps ahead, and Civics catches up by closing every period in between. They are empty (nobody was active in them), so they collect nothing, but there can be very many; Civics closes at most 100 per second, so a big jump can keep it busy for minutes.</li>
+<li><strong>Longer period (or a later anchor):</strong> the current period number falls behind the last closed one. Civics then closes <strong>no</strong> period at all, and logs a warning once, until the number has caught up again, which can take a very long time.</li>
+</ul>
+<p>Changing them back afterwards does not undo either effect. To try a short period, use a throwaway server and database.</p>
+</div>
+<h3 id="pause">Pause<a class="headerlink" href="#pause" title="Permanent link">&para;</a></h3>
+<p><code>/civics admin pause</code> really freezes the economy clock:</p>
+<ul>
+<li>no active time is counted and no period is closed while Civics is paused;</li>
+<li>on resume, every later period boundary moves by exactly the time the pause lasted, so no period is shortened.</li>
+</ul>
+<p>The bank, payments and Vault keep working during a pause. Elections keep running too, as in phase 1.</p>
+<h2 id="who-is-taxed">Who is taxed<a class="headerlink" href="#who-is-taxed" title="Permanent link">&para;</a></h2>
+<p>When a period closes, a player is taxed when all of these are true:</p>
+<ol>
+<li>they are a citizen at the moment the period ends;</li>
+<li>they are not flagged as an alt;</li>
+<li>they were <strong>active</strong> for at least <code>activity-threshold</code> (60 minutes by default) during that period. See <a href="#activity-and-afk">Activity and AFK</a>.</li>
+</ol>
+<p>Someone who joins citizenship in the middle of a period is taxed if they reach the threshold in that period. Someone who leaves before it ends is not taxed for it.</p>
+<h2 id="the-three-taxes">The three taxes<a class="headerlink" href="#the-three-taxes" title="Permanent link">&para;</a></h2>
+<p>The Leader sets them in <strong>Government → Taxes</strong>, or <code>/civics gov tax</code>. All three start at 0.</p>
+<table>
+<thead>
+<tr>
+<th>Tax</th>
+<th>How much</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Flat tax</strong></td>
+<td>A fixed amount per period.</td>
+<td>If the balance is short, the citizen pays what they have and the rest becomes a <strong>debt</strong>.</td>
+</tr>
+<tr>
+<td><strong>Wealth tax</strong></td>
+<td>A percentage of the balance left after the flat tax, rounded down.</td>
+<td>Can never create a debt.</td>
+</tr>
+<tr>
+<td><strong>Bank fee</strong></td>
+<td>A percentage of every withdrawal, rounded down, on top of it.</td>
+<td>Paid by everyone who withdraws, citizen or not. See <a href="../bank-and-money/#the-bank-fee">the bank fee</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>In the Taxes screen, percentages are entered in hundredths of a percent: <code>500</code> means 5.00%, <code>250</code> means 2.50%.</p>
+<p>Each taxed citizen gets one inbox message per period listing what they paid and what was added to their debt.</p>
+<h2 id="salaries">Salaries<a class="headerlink" href="#salaries" title="Permanent link">&para;</a></h2>
+<p>The Leader sets a salary per period for each office in <strong>Government → Salaries</strong> (<code>/civics gov salary</code>): one for the Leader, one for the Judge and one per Police officer. They start at 0.</p>
+<p>When a period closes, after the taxes, salaries are paid in this order: Leader, Judge, then the Police by appointment date.</p>
+<ul>
+<li>A holder is paid only if they met the activity threshold in that period.</li>
+<li>Each salary is paid in full or not at all, against the treasury balance at that moment. If the treasury cannot pay it, the salary is <strong>skipped</strong>: the holder is told, the ledger shows it, and it is never owed later.</li>
+<li>If the holder owes a debt, the salary repays it first.</li>
+</ul>
+<h2 id="grants">Grants<a class="headerlink" href="#grants" title="Permanent link">&para;</a></h2>
+<p>The Leader can pay any player who has ever joined from the treasury, with a written reason: <strong>Government → Grant</strong>, or <code>/civics gov grant [player] [amount]</code> (the reason is asked for on the next screen). Every grant ends in a confirm screen and is listed in the ledger with its reason.</p>
+<ul>
+<li>The Leader cannot grant money to themself unless the Charter allows it (<code>leader-self-grant</code>).</li>
+<li>While the office of Leader is vacant, nobody can make grants.</li>
+</ul>
+<h2 id="the-notice-rule">The notice rule<a class="headerlink" href="#the-notice-rule" title="Permanent link">&para;</a></h2>
+<p>A change to taxes or salaries does not apply at once:</p>
+<ul>
+<li>It is announced to all citizens.</li>
+<li>It takes effect at the first period that starts at least <code>rate-notice</code> (24 hours by default) after the change.</li>
+<li>Until then, the old values apply. The new ones are shown on the Treasury page as "From (date): ...".</li>
+<li>A second change before then replaces the waiting one, and the notice starts again.</li>
+</ul>
+<p>If there is no Leader, the rates in force simply keep applying.</p>
+<h2 id="charter-caps">Charter caps<a class="headerlink" href="#charter-caps" title="Permanent link">&para;</a></h2>
+<p>The Charter (<code>charter.yml</code>, owner only) limits what the Leader can set:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>max-flat-tax</code></td>
+<td><code>20</code></td>
+<td>the flat tax per period</td>
+</tr>
+<tr>
+<td><code>max-wealth-tax</code></td>
+<td><code>5</code></td>
+<td>the wealth tax, in percent</td>
+</tr>
+<tr>
+<td><code>max-bank-fee</code></td>
+<td><code>10</code></td>
+<td>the bank fee, in percent</td>
+</tr>
+<tr>
+<td><code>max-salary</code></td>
+<td><code>50</code></td>
+<td>each salary per period</td>
+</tr>
+<tr>
+<td><code>leader-self-grant</code></td>
+<td><code>false</code></td>
+<td>whether the Leader may grant money to themself</td>
+</tr>
+</tbody>
+</table>
+<p>The Leader's screens never offer more than the cap.</p>
+<p>If the owner <strong>lowers</strong> a cap below a rate that is already set (in force now or waiting to take effect), the stored rate is limited to the new cap for every period that is not closed yet. This is announced to all citizens when the server starts or <code>/civics admin reload</code> runs and finds a new limit, once per affected rate (a limit already announced is not announced again at the next start or reload), for example "The stored wealth exceeds the Charter cap and is limited to 300." (Percentages in this message are in hundredths of a percent: 300 is 3.00%.)</p>
+<h2 id="activity-and-afk">Activity and AFK<a class="headerlink" href="#activity-and-afk" title="Permanent link">&para;</a></h2>
+<p>Taxes and salaries depend on <strong>active time</strong>. Once a second, every online player who is not AFK gains one active second in the current period. Paused time does not count.</p>
+<p>Active time is kept in memory and written to the database every <code>activity-flush</code> (30 seconds by default) and when a player logs out. A crash loses at most that much.</p>
+<h3 id="where-afk-comes-from-afk-source">Where AFK comes from: <code>afk-source</code><a class="headerlink" href="#where-afk-comes-from-afk-source" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>auto</code> (default)</td>
+<td>Use Purpur's AFK status when the server is Purpur <strong>and</strong> its idle timeout is above 0. Otherwise use the internal check.</td>
+</tr>
+<tr>
+<td><code>purpur</code></td>
+<td>Always use Purpur's AFK status. On a server without it, Civics uses the internal check and logs a warning. With the idle timeout at 0 it logs a warning at every start, because Purpur then never marks anyone AFK.</td>
+</tr>
+<tr>
+<td><code>internal</code></td>
+<td>Always use Civics' own check: a player is AFK after <code>idle-after</code> (5 minutes by default) without moving, turning, chatting, running a command, interacting or clicking in an inventory.</td>
+</tr>
+</tbody>
+</table>
+<p>The startup log says which source is in use and its timeout, for example:</p>
+<div class="highlight"><pre><span></span><code>AFK source in use: Purpur (idle timeout 10 min)
+</code></pre></div>
+<p>or, on Purpur with no timeout set:</p>
+<div class="highlight"><pre><span></span><code>Purpur idle timeout is 0, using internal (5 min)
+</code></pre></div>
+<p><code>/civics admin reload</code> chooses the source again, so you can switch without a restart.</p>
+<h3 id="setting-up-purpurs-idle-timeout">Setting up Purpur's idle timeout<a class="headerlink" href="#setting-up-purpurs-idle-timeout" title="Permanent link">&para;</a></h3>
+<p>Purpur only marks players AFK when the server has an idle timeout. Civics reads it from the server (<code>Server#getIdleTimeout()</code>, which exists in the Paper API).</p>
+<ul>
+<li>The timeout is <code>player-idle-timeout</code> in <code>server.properties</code>. <strong>Unverified, check on your server:</strong> Civics assumes it is in minutes, as vanilla documents it; the number in the startup log should match what you set.</li>
+<li>With <code>player-idle-timeout=0</code> nobody is ever AFK on Purpur. In <code>auto</code> mode Civics then falls back to its own 5-minute check.</li>
+<li>For Purpur to mark idle players AFK instead of kicking them, set <code>kick-if-idle: false</code> in <code>purpur.yml</code>, under <code>gameplay-mechanics.player.idle-timeout</code>. Purpur's documentation confirms that its AFK messages need <code>player-idle-timeout</code> above 0 and <code>kick-if-idle</code> set to <code>false</code>. <strong>Unverified, check on your server:</strong> the default of <code>kick-if-idle</code> and exactly what it does when <code>true</code>. If idle players are kicked instead, that is fine for Civics too: an offline player earns no active time.</li>
+</ul>
+<p>On Purpur, "active" means whatever Purpur considers not idle. A player who keeps nudging their controller stays active, as with any AFK detector.</p>
+<h2 id="the-money-audit">The money audit<a class="headerlink" href="#the-money-audit" title="Permanent link">&para;</a></h2>
+<p>At every start, Civics checks the books: all balances together must equal all money ever created (deposits, admin additions) minus all money destroyed (withdrawals, admin removals).</p>
+<ul>
+<li>If they match, the log says <code>Civics money audit passed: N units in circulation.</code></li>
+<li>If they do not, the server keeps running. The error is logged at every start, written to the public record once (again only if the figures change), and every admin is warned each time they log in until it is fixed.</li>
+</ul>
+<p>A mismatch means something outside Civics changed the database. Restore <code>civics.db</code> from a backup, or correct the difference with an admin adjustment once you know where it came from.</p>
+<h2 id="admin-the-exchange-rate">Admin: the exchange rate<a class="headerlink" href="#admin-the-exchange-rate" title="Permanent link">&para;</a></h2>
+<p><code>/civics admin rate &lt;new&gt;</code> changes how many units one diamond is worth. It is allowed only while every balance is zero, and it is recorded publicly. See <a href="../bank-and-money/#the-exchange-rate">the exchange rate</a>.</p>
+<p>Diamond backing therefore holds per rate: all the money in circulation was deposited at the rate in force now, and is worth exactly the diamonds deposited since the last rate change minus those withdrawn since. Deposits and withdrawals from before a rate change were all at the old rate and all balanced out to zero before it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

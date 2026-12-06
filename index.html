@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A player-run government for a small crossplay Paper server.">
+        <meta name="description" content="A player-run government and diamond-backed economy for a small crossplay Paper or Purpur server.">
       
       
       
@@ -269,6 +269,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#phase-2-the-economy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 2: the economy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -402,6 +413,60 @@
   
   
     <li class="md-nav__item">
+      <a href="bank-and-money/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bank and money
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="taxes-and-treasury/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Taxes and treasury
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="commands/" class="md-nav__link">
         
   
@@ -437,6 +502,33 @@
     
   
     Crossplay check (phase 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="crossplay-check-phase-2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crossplay check (phase 2)
   
 
     
@@ -487,6 +579,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#phase-2-the-economy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 2: the economy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -516,7 +619,7 @@
 
 <h1 id="civics">Civics<a class="headerlink" href="#civics" title="Permanent link">&para;</a></h1>
 <p>Civics adds an optional, player-run government to a small survival server.
-It is a server-side Paper plugin. Java and Bedrock players (through Geyser and Floodgate) use the same menus:</p>
+It is a server-side plugin for Paper or Purpur. Java and Bedrock players (through Geyser and Floodgate) use the same menus:</p>
 <ul>
 <li>Java players get chest menus and a chat prompt for text.</li>
 <li>Bedrock players get native forms.</li>
@@ -557,14 +660,51 @@ It is a server-side Paper plugin. Java and Bedrock players (through Geyser and F
 </tr>
 </tbody>
 </table>
-<p>Phase 1 has <strong>no money, no arrests and no jail</strong>. Those come in later phases. Menu entries for them are left out; they are not greyed out.</p>
-<p>Every deadline is stored as a real-world time. Deadlines that pass while the server is down are resolved when it starts again, in order.</p>
+<h2 id="phase-2-the-economy">Phase 2: the economy<a class="headerlink" href="#phase-2-the-economy" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>What players can do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Currency</td>
+<td>A currency backed by diamonds ("Credits" by default). Players deposit plain diamonds at a bank block and withdraw them again, paying a bank fee. Balances are private.</td>
+</tr>
+<tr>
+<td>Payments</td>
+<td>Pay anyone who has ever joined, online or offline.</td>
+</tr>
+<tr>
+<td>Treasury</td>
+<td>The Leader sets a flat tax, a wealth tax and the bank fee, pays salaries to the Leader, Judge and Police, and makes grants with a written reason. Every treasury movement is public.</td>
+</tr>
+<tr>
+<td>Debt</td>
+<td>An unpaid flat tax becomes a debt. Money a debtor receives repays it first; a debtor cannot leave citizenship.</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td>Only citizens who were active for long enough in a period are taxed or paid. AFK time does not count; on Purpur, Civics uses Purpur's own AFK status.</td>
+</tr>
+<tr>
+<td>Other plugins</td>
+<td>With VaultUnlocked (2.x), shops and other plugins use the same balances. Classic Vault alone is not enough.</td>
+</tr>
+</tbody>
+</table>
+<p>The economy can be switched off (<code>modules.economy: false</code>). Balances then stay in the database untouched and the money menus and commands disappear.</p>
+<p>There are still <strong>no arrests and no jail</strong>. Those come in phase 3. Menu entries for them are left out; they are not greyed out.</p>
+<p>Every deadline is stored as a real-world time. Deadlines that pass while the server is down are resolved when it starts again, in order. The same holds for tax periods.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ol>
 <li><a href="install/">Install</a> the plugin and LuckPerms.</li>
 <li>Check the <a href="configuration/">configuration</a> and the charter.</li>
 <li>Set up the <a href="town-hall-and-lectern/">Town Hall and the law lectern</a>.</li>
 <li>Open <a href="first-election/">the first election</a>.</li>
+<li>Set a bank block and read <a href="bank-and-money/">Bank and money</a> and <a href="taxes-and-treasury/">Taxes and treasury</a>.</li>
 </ol>
 
 

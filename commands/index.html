@@ -6,14 +6,14 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A player-run government for a small crossplay Paper server.">
+        <meta name="description" content="A player-run government and diamond-backed economy for a small crossplay Paper or Purpur server.">
       
       
       
         <link rel="canonical" href="https://frontiered.github.io/Civics/commands/">
       
       
-        <link rel="prev" href="../town-hall-and-lectern/">
+        <link rel="prev" href="../taxes-and-treasury/">
       
       
         <link rel="next" href="../crossplay-check/">
@@ -332,6 +332,60 @@
       
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../bank-and-money/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bank and money
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../taxes-and-treasury/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Taxes and treasury
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
     
   
   
@@ -429,6 +483,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#money" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Money
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#leader" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -478,6 +543,33 @@
     
   
     Crossplay check (phase 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crossplay-check-phase-2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crossplay check (phase 2)
   
 
     
@@ -551,6 +643,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#money" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Money
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#leader" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -599,7 +702,8 @@
 <ul>
 <li><code>/civics</code> on its own opens the main menu.</li>
 <li>A subcommand typed without its argument opens the matching picker menu. For example, <code>/civics gov dismiss</code> lists the officers. Bedrock players, who get no name suggestions, can reach everything this way.</li>
-<li>Commands that finish an irreversible action (vote, leave, resign, appoint, dismiss, enact, repeal) still end in a confirm screen.</li>
+<li>Commands that finish an irreversible action (vote, leave, resign, appoint, dismiss, enact, repeal, and every money movement) still end in a confirm screen.</li>
+<li>The money commands exist only while the economy is on (<code>modules.economy</code>). With it off they are not registered at all.</li>
 </ul>
 <h2 id="permissions">Permissions<a class="headerlink" href="#permissions" title="Permanent link">&para;</a></h2>
 <table>
@@ -738,6 +842,63 @@
 </tr>
 </tbody>
 </table>
+<h3 id="money">Money<a class="headerlink" href="#money" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Console</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/civics balance</code></td>
+<td>Your balance.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics pay [player] [amount]</code></td>
+<td>Pay someone (confirm). Without a player, a list of everyone who has ever joined, offline players included.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics deposit [diamonds]</code></td>
+<td>Deposit plain diamonds (confirm). Only near a bank.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics withdraw [diamonds]</code></td>
+<td>Withdraw diamonds, plus the bank fee (confirm). Only near a bank, and only with room in your inventory.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics debt</code></td>
+<td>Your debt.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics repay [amount]</code></td>
+<td>Repay some of your debt from your balance (confirm).</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics treasury</code></td>
+<td>Treasury balance, exchange rate, the rates now and any pending change.</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>/civics ledger</code></td>
+<td>The public treasury ledger.</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>/civics debtors</code></td>
+<td>Who owes what. Police and the Leader only.</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
 <h3 id="leader">Leader<a class="headerlink" href="#leader" title="Permanent link">&para;</a></h3>
 <p>These commands show to everyone, but only the Leader can use them. Anyone else is told why.</p>
 <table>
@@ -771,6 +932,18 @@
 <tr>
 <td><code>/civics gov resign</code></td>
 <td>Resign as Leader (confirm).</td>
+</tr>
+<tr>
+<td><code>/civics gov tax</code></td>
+<td>Set the flat tax, wealth tax and bank fee (confirm). Economy only.</td>
+</tr>
+<tr>
+<td><code>/civics gov salary</code></td>
+<td>Set the Leader, Judge and Police salaries (confirm). Economy only.</td>
+</tr>
+<tr>
+<td><code>/civics gov grant [player] [amount]</code></td>
+<td>Grant treasury money with a written reason (picker without a player; the reason is asked next; confirm). Economy only.</td>
 </tr>
 </tbody>
 </table>
@@ -811,13 +984,48 @@
 </tr>
 <tr>
 <td><code>/civics admin pause</code> / <code>resume</code></td>
-<td>Set or clear the pause flag (confirm). In phase 1 nothing is frozen by it yet, and elections keep running.</td>
+<td>Pause or resume (confirm). A pause stops active time from being counted and tax periods from closing; on resume, period boundaries move by the paused time. Elections, the bank, payments and Vault keep working.</td>
 <td>no</td>
 </tr>
 <tr>
 <td><code>/civics admin reload</code></td>
-<td>Re-read <code>config.yml</code>, <code>charter.yml</code> and <code>messages_en.yml</code>.</td>
+<td>Re-read <code>config.yml</code>, <code>charter.yml</code> and <code>messages_en.yml</code>, choose the AFK source again and announce any Charter cap that limits a stored rate.</td>
 <td>yes</td>
+</tr>
+<tr>
+<td><code>/civics admin set bank</code></td>
+<td>Make the block you look at a bank. Economy only.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics admin unset bank</code></td>
+<td>Stop the block you look at being a bank. Economy only.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics admin balance</code></td>
+<td>Adjust-balance menu: the Treasury and every known player. Economy only.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics admin balance &lt;player\|treasury&gt;</code></td>
+<td>Show a balance (not logged). Economy only.</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>/civics admin balance &lt;player\|treasury&gt; &lt;±amount&gt; &lt;reason&gt;</code></td>
+<td>Add (positive) or remove (negative) money (confirm). Recorded publicly as an admin override. Without a reason, the adjustment screen opens. Economy only.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics admin journal [id] [complete\|void]</code></td>
+<td>Settle a disputed bank action (list without an id; confirm). Economy only.</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/civics admin rate [new]</code></td>
+<td>Show the exchange rate, or change it (confirm). Only while every balance is zero. Economy only.</td>
+<td>show only</td>
 </tr>
 </tbody>
 </table>

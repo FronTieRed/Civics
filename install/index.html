@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A player-run government for a small crossplay Paper server.">
+        <meta name="description" content="A player-run government and diamond-backed economy for a small crossplay Paper or Purpur server.">
       
       
       
@@ -426,6 +426,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../bank-and-money/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bank and money
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../taxes-and-treasury/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Taxes and treasury
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../commands/" class="md-nav__link">
         
   
@@ -461,6 +515,33 @@
     
   
     Crossplay check (phase 1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crossplay-check-phase-2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crossplay check (phase 2)
   
 
     
@@ -572,9 +653,9 @@
 </thead>
 <tbody>
 <tr>
-<td>Paper 26.3</td>
+<td>Purpur or Paper 26.3</td>
 <td>yes</td>
-<td>Civics is a Paper plugin built against <code>paper-api 26.3</code>. Spigot and Folia are not supported.</td>
+<td>Civics is built against <code>paper-api 26.3</code> and runs on Paper and on Purpur, which includes the whole Paper API. On Purpur it uses Purpur's AFK status (see <a href="../taxes-and-treasury/#activity-and-afk">Activity and AFK</a>). Spigot and Folia are not supported.</td>
 </tr>
 <tr>
 <td>Java 25</td>
@@ -591,6 +672,11 @@
 <td>optional</td>
 <td>Needed for Bedrock players. When Floodgate is installed, Bedrock players get native forms instead of chest menus. Without it, everyone gets chest menus.</td>
 </tr>
+<tr>
+<td>VaultUnlocked (2.x)</td>
+<td>optional</td>
+<td>Lets other plugins (shops, jobs, rewards) use Civics balances. With VaultUnlocked installed, Civics registers as the economy provider for both the VaultUnlocked interface and the older Vault one, so plugins written for either can use it. Classic Vault (1.7) alone is not enough: Civics still runs, but registers no provider and logs <code>Vault provider not registered: VaultUnlocked 2.x required</code>. Without any Vault, the economy works on its own.</td>
+</tr>
 </tbody>
 </table>
 <p>Civics stores its data in SQLite. Paper ships the SQLite driver, so nothing else is needed.</p>
@@ -598,7 +684,7 @@
 <ol>
 <li>Stop the server.</li>
 <li>Put <code>Civics-&lt;version&gt;.jar</code> and the LuckPerms Bukkit jar in <code>plugins/</code>.
-   For Bedrock players, also add Geyser-Spigot and Floodgate-Spigot.</li>
+   For Bedrock players, also add Geyser-Spigot and Floodgate-Spigot. For other plugins to share the balances, add VaultUnlocked.</li>
 <li>Start the server. On the first start Civics creates <code>plugins/Civics/</code>, which holds:<ul>
 <li><code>config.yml</code>: general settings;</li>
 <li><code>charter.yml</code>: the charter limits, which only the owner should change;</li>
@@ -606,10 +692,15 @@
 <li><code>civics.db</code>: the database.</li>
 </ul>
 </li>
-<li>Check the console for <code>Civics enabled</code>. With Floodgate installed the line ends in <code>with Bedrock forms (Floodgate).</code></li>
+<li>Check the console. The last Civics line is <code>Civics enabled, economy on.</code>, or <code>Civics enabled with Bedrock forms (Floodgate), economy on.</code> with Floodgate installed. With the economy on, these lines come before it:<ul>
+<li>the AFK source and its timeout (see <a href="../taxes-and-treasury/#activity-and-afk">Activity and AFK</a>): <code>AFK source in use: Purpur (idle timeout 10 min)</code> or <code>AFK source in use: internal (5 min)</code>, or on Purpur with no idle timeout set <code>Purpur idle timeout is 0, using internal (5 min)</code>;</li>
+<li><code>Civics money audit passed: ...</code> (see <a href="../taxes-and-treasury/#the-money-audit">the money audit</a>);</li>
+<li><code>Civics registered as the Vault economy provider.</code> when VaultUnlocked is installed, or the warning <code>Vault provider not registered: VaultUnlocked 2.x required</code> when only classic Vault 1.7 is.</li>
+</ul>
+</li>
 <li>Run <code>lp listgroups</code>. The list should include <code>civics_leader</code>, <code>civics_police</code> and <code>civics_judge</code>.</li>
 </ol>
-<p>Then set up the <a href="../town-hall-and-lectern/">Town Hall and the law lectern</a> and open <a href="../first-election/">the first election</a>.</p>
+<p>Then set up the <a href="../town-hall-and-lectern/">Town Hall and the law lectern</a>, open <a href="../first-election/">the first election</a> and set a <a href="../bank-and-money/#bank-blocks">bank block</a>.</p>
 <h2 id="upgrading">Upgrading<a class="headerlink" href="#upgrading" title="Permanent link">&para;</a></h2>
 <p>Stop the server, replace the jar and start it again. The database is migrated automatically.</p>
 <p>New message keys show the shipped English text until you add them to your own <code>messages_en.yml</code>.</p>
